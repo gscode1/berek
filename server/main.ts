@@ -33,7 +33,15 @@ if (command === 'code' && name) {
       ? async (to, code) => void (await mail.sendMail({ from: MAIL_FROM, to, subject: `${code} – Berek`, text: `${code}\n\nBerek, 15 min.` }))
       : undefined,
   }))
-  if (SITE) server.use(serveStatic({ root: path.relative(process.cwd(), SITE) || '.' }))
+  if (SITE) {
+    server.use(async (c, next) => {
+      await next()
+      // Names in these folders hold a hash of the content. Everything else must be fresh after an update.
+      const fixed = c.res.ok && /^\/(assets|games)\//.test(c.req.path)
+      c.header('Cache-Control', fixed ? 'public, max-age=31536000, immutable' : 'no-cache')
+      c.header('X-Content-Type-Options', 'nosniff')
+    }, serveStatic({ root: path.relative(process.cwd(), SITE) || '.' }))
+  }
   const running = serve({ fetch: server.fetch, port: Number(PORT) }, ({ port }) => console.log(`listening on port ${port}`))
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => running.close(() => store.close()))
 }

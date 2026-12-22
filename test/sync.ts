@@ -75,6 +75,8 @@ const names = async (page: Page) => (await page.locator('main.parents > .row').f
 
 const ANNA = '11111111-2222-3333-4444-555555555555'
 const ANIA = '22222222-2222-3333-4444-555555555555'
+for (const [file, caching] of [['', 'no-cache'], ['sw.js', 'no-cache'], ['catalogue.json', 'no-cache'], [`games/${fs.readdirSync(path.join(site, 'games'))[0]}`, /immutable/]] as const)
+  assert.match((await fetch(url + file)).headers.get('cache-control')!, new RegExp(caching))
 const log = (text: string) => console.log(`✓ ${text}`)
 let failure: unknown
 const browsers = await Promise.all([chromium.launch(), webkit.launch()])

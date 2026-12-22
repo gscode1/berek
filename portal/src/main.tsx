@@ -46,7 +46,9 @@ function App() {
     addEventListener('hashchange', follow)
     // Coming back from a game can restore this page from memory with old results.
     addEventListener('pageshow', event => event.persisted && load())
-    document.addEventListener('visibilitychange', () => !document.hidden && isSignedIn() && void reload())
+    const syncAgain = () => !document.hidden && isSignedIn() && void reload()
+    document.addEventListener('visibilitychange', syncAgain)
+    addEventListener('online', syncAgain)
   }, [])
   useEffect(() => {
     if (catalogue) document.title = catalogue.name

@@ -425,7 +425,7 @@ Recommended, mostly learned from the prototype:
 - Only profiles are deleted, with their rounds and saves. A deletion always wins over an update, and later records of a deleted profile are discarded.
 - Because of that, a backup restored while signed in gets new ids for players the device does not have.
 - One child may already have a profile on two devices. A parent can join them: rounds are combined and one save per game is chosen. A round that another device had not sent yet is lost.
-- Sync runs on the catalogue page, when it opens, when the connection returns and after changes. The player page never talks to the server, because a game would inherit that permission.
+- Sync runs on the catalogue page: when it opens or becomes visible, when the connection returns, and after a parent changes something. The player page never talks to the server, because a game would inherit that permission.
 - There is no export on the server: a signed-in device holds everything, so its normal backup is the export.
 - A mailed code has 8 digits, works for 15 minutes and only for the request that asked for it, with 5 tries. A session ends after a year without use.
 - Email is optional. Without a mail server, the person running the site creates login codes from the command line. New accounts by email are off unless the host allows them.
