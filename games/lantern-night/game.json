@@ -1,0 +1,20 @@
+{
+  "sdk": 1,
+  "title": { "en": "Lantern night", "pl": "Noc lampionów" },
+  "description": {
+    "en": "Add the numbers, light the lanterns and wake up the town.",
+    "pl": "Dodawaj, zapalaj lampiony i rozświetl miasteczko."
+  },
+  "ages": [5, 7],
+  "skills": ["math.addition"],
+  "authors": ["Berek"],
+  "license": "MIT",
+  "credits": [
+    {
+      "path": "assets/fonts/",
+      "source": "https://github.com/EkType/Baloo2",
+      "author": "The Baloo 2 Project Authors",
+      "license": "OFL-1.1"
+    }
+  ]
+}
