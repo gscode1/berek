@@ -1,4 +1,5 @@
 {
   "title": { "en": "English: numbers", "pl": "Angielski: liczby" },
+  "language": "en",
   "items": { "two": "two", "three": "three", "four": "four", "five": "five" }
 }

@@ -7,7 +7,18 @@ Open, self-hostable educational games for children. *Berek* is Polish for the ga
 - **Authors** build games from a few small building blocks, in any engine or none.
 - **Data stays on the device.** No ads, no tracking.
 
-Status: planning. Nothing is playable yet. Read the [product requirements](docs/prd.md).
+Status: version 1 works, but no child has tested it yet. The [product requirements](docs/prd.md) describe the design.
+
+## Try it
+
+Needs Node 24 or newer.
+
+```sh
+npm install
+npm run dev       # the portal and a preview of each game
+npm run build     # the whole site as static files in dist/
+npm run check     # every automated check; first run "npx playwright install chromium webkit"
+```
 
 ## License
 

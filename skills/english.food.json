@@ -1,4 +1,5 @@
 {
   "title": { "en": "English: food and drink", "pl": "Angielski: jedzenie i picie" },
+  "language": "en",
   "items": { "apple": "apple", "banana": "banana", "milk": "milk", "water": "water" }
 }

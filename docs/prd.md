@@ -2,7 +2,7 @@
 
 Berek is Polish for the playground game of tag. It is an open portal of educational games for children.
 
-Status: proposal for approval, 2026-12-22. Nothing is implemented yet.
+Status, 2026-12-22: milestones 1-4 are implemented and pass the automated checks. Tests with children and on a real iPad are still open; section 12 lists them.
 
 ## 1. Summary
 
@@ -79,7 +79,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 - **R14.** One command builds the whole site as static files that run on any HTTPS web host, without special headers.
 - **R15.** The host lists content folders in one settings file. Each folder can hold `games/` and `skills/`: ours, their own, or both. The file and their folders live outside our code, so updating needs no fork.
-- **R16.** The only settings are site name, interface languages and content folders. Version 2 adds the sync server and optional mail server.
+- **R16.** The only settings, in `site.json`, are site name, interface languages and content folders. Version 2 adds the address of the sync server; the server has its own settings.
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
@@ -101,8 +101,8 @@ portal (static files)
    sync server (one container, SQLite)
 ```
 
-- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator) and `docs/`. Version 1.1 adds `agent-skills/` (`create-game`) and version 2 adds `server/`.
-- **Packer:** turns a game folder into one HTML file with its code and assets inside.
+- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. Version 1.1 adds `agent-skills/` (`create-game`) and version 2 adds `server/`.
+- **Packer:** turns a game folder into one HTML page with its code and assets inside. The page is published inside a JSON file, never as `.html`, because opening it directly would run untrusted code as part of the portal.
 - **Catalogue:** the build writes `catalogue.json`, which lists each game's metadata, package path and version. The portal knows games only through this file. Two games or two skills with the same id fail the build.
 
 ### Tech stack
@@ -143,7 +143,7 @@ One domain is enough, which keeps self-hosting simple.
 
 **Fallback:** one subdomain per game under the portal's domain. It needs wildcard DNS and certificates, so it is built only if milestone 0 fails on a real device. The game format and SDK would stay the same.
 
-**Tested so far:** `srcdoc` loading, the separate player page and the blocking rules worked in desktop Chromium and WebKit. Real iPads and Android devices are untested. Milestone 0 covers the iPad; section 12 covers Android.
+**Tested so far:** the blocking rules are part of the automated checks in desktop Chromium and WebKit. The milestone 0 prototype also passed on a real iPhone, and on a real iPad online and offline in a browser tab. Section 12 lists what is still untested.
 
 ## 5. Game package
 
@@ -219,7 +219,7 @@ A vocabulary skill also names the language being learned:
 
 - An **item** is the one thing practised. The same id means the same thing in every game, so results can be combined.
 - The list is the only source of valid ids: `8x7` is rejected because `7x8` is listed. The text next to an id is what parents see.
-- Ids use lowercase letters, digits, dots and hyphens, and are permanent. If one proves wrong, the skill file maps it to its replacement. The portal applies this when it calculates and never changes stored answers.
+- Ids use lowercase letters, digits, dots and hyphens, and are permanent. If one proves wrong, the skill file maps it to its replacement: `"replaced": { "old-id": "new-id" }`. The portal applies this when it calculates and never changes stored answers.
 - A skill too large to list, such as all sums to 1000, uses items like "adding with carry".
 - The part before the first dot is the subject, used in the catalogue. After the `local-` prefix the same rule applies. Games without skills appear under "Free play".
 - A contributor reuses a skill when one fits, or adds one in the same PR.
@@ -272,7 +272,7 @@ interface Answer {
 - **Pause:** it is a signal. The game stops its sound and motion, has no pause or exit button of its own, and keeps the top-right 64x64 px clear.
 - **Exit and hidden tab:** both send pause first. A `save()` called directly in that callback is kept. Exit closes an open round as incomplete.
 - **Reconnecting:** if the game page reloads, `connect()` works again and any open round is closed.
-- **Without the portal:** `connect()` returns a stand-in that logs calls and rejects invalid ones.
+- **Development:** a game always runs in the portal's player. `npm run dev` opens it there, repacks it on every reload, lists its answers, and turns invalid calls into errors.
 - **Versions:** the stable contract is the set of messages between game and portal. Version 1 only gains optional features. After a breaking change, the packer builds each game with the SDK version named in its `game.json`, and the portal still accepts version 1 messages.
 
 ### What a game must report
@@ -292,13 +292,14 @@ A game reports facts and the portal calculates progress. "Known" then means the 
 
 ### Game kit
 
-Optional functions for what most learning games repeat. A function enters the kit only when both the maths game and the monkey game need it. Candidates:
+Optional functions for what most learning games repeat. A function enters the kit only when two games need it:
 
 | Function | Purpose |
 |---|---|
 | `plan` | Choose the items for a round |
 | `retry` | Bring a missed item back later in the same round |
-| `sfx` | Short sound effects without audio files |
+| `sfx`, `tone` | Short sound effects and single notes without audio files |
+| `audio` | One audio context that plays when muted and recovers after a locked screen |
 
 `plan` follows what worked in the prototype:
 
@@ -346,7 +347,7 @@ Calculated from the answers that count, never stored. The first rule that fits a
 | State | Rule |
 |---|---|
 | known | Enough evidence, on at least 2 local days, since the last mistake, or since the start if there was none |
-| difficult | Answered wrongly in at least 2 of the last 5 rounds that asked it |
+| difficult | Answered wrongly in at least 2 of the last 5 rounds with an answer to it that counts |
 | learning | Everything else, including items whose answers so far do not count |
 
 - **Evidence:** a correct answer adds 1, or `1 - 1/choices` when the child picked from options. "Enough" is 2.5. That means 3 correct answers without options, 4 with three options, or 5 with two.
@@ -435,16 +436,22 @@ Everything else waits for the first multiplayer game. It will need private room 
 
 | # | Result | Done when |
 |---|---|---|
-| 0 | Prototype of `player.html` with a sandboxed game | All tests below pass on a real iPad, and those that can be automated pass in Chromium with Android screen sizes |
-| 1 | SDK, packer, validator, minimal portal with one default profile, item states and reviews, and the maths game | The game passes all checks, its results are saved, and item states match worked examples |
-| 2 | Monkey game ported, offline and install, game kit extracted | A full round works offline on a tablet with recorded voices |
-| 3 | Profile picker and first playtest | 2-3 children finish rounds of both games without help and want to play again. If not, the games are fixed or replaced before milestone 4 |
-| 4 | Parent area and backup | A parent finds the three most difficult items within a minute, and a backup restores a deleted profile |
+| 0, partly tested | Prototype of `player.html` with a sandboxed game | All tests below pass on a real iPad, and those that can be automated pass in Chromium with Android screen sizes |
+| 1, done | SDK, packer, validator, minimal portal with one default profile, item states and reviews, and the maths game | The game passes all checks, its results are saved, and item states match worked examples |
+| 2, needs recordings | Monkey game ported, offline and install, game kit extracted | A full round works offline on a tablet with recorded voices |
+| 3, needs playtest | Profile picker and first playtest | 2-3 children finish rounds of both games without help and want to play again. If not, the games are fixed or replaced before milestone 4 |
+| 4, needs a parent's test | Parent area and backup | A parent finds the three most difficult items within a minute, and a backup restores a deleted profile |
 | 5 | Family test, then public launch of 1.0 | 5-10 families have used it for at least 8 weeks, at least one of them on a real Android device, memory after 7 and 30 days is measured, and the main problems are fixed |
 | 6 | Version 1.1: `create-game` skill, documentation, own content folders, 1-2 more games | A person outside the project adds a game, and hosts a copy with a private game and skill, without help |
 | 7 | Version 2: accounts and sync server | A child starts on a computer and continues on a phone, on the public site and on a self-hosted copy. Two existing profiles of one child can be joined |
 
 The repository is public from the start. Outside games are invited with version 1.1.
+
+### Milestone 0 results
+
+- **Passed on real devices:** 3, 5, 6, 7 and the export in 8. Test 1 passed offline in an iPad browser tab.
+- **Failed on the iPad:** sound with the silent switch on and after locking, in the first version of the test. The kit's `audio()` contains the fix; it is not yet confirmed on a device. Persistent storage was refused in the browser.
+- **Open:** the home-screen app (1, 8, 9), restarting the device (1), and an update during play (10), which passes in the automated checks.
 
 ### Milestone 0 tests
 
@@ -467,8 +474,8 @@ Untimed, in HTML and SVG, and the child enters or builds the answer. It is delib
 
 ### Monkey game port
 
-- **Changes:** saving, results and hard words use the SDK. Fonts are bundled. Its own pause button and player-name field are removed. The drawing code, words, pictures and speech code stay in the game.
-- **Needed before milestone 2:** the voice recordings, which are not in this repository. The owner supplies them.
+- **Changes:** saving, results and hard words use the SDK; question planning, retries and notes use the kit. Fonts are bundled. Its own pause button and player-name field are removed. The drawing code, words, pictures and speech code stay in the game.
+- **Still needed:** the voice recordings. Until they exist the game uses the voice of the device, which breaks a content rule in section 8.
 - **Dropped in version 1:** the "lesson done" feature, because it shows one child's words for that day and a public package cannot contain them.
 
 ## 13. Risks

@@ -1,4 +1,5 @@
 {
   "title": { "en": "English: colours", "pl": "Angielski: kolory" },
+  "language": "en",
   "items": { "red": "red", "yellow": "yellow", "green": "green", "blue": "blue" }
 }

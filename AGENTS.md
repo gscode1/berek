@@ -2,7 +2,19 @@
 
 Berek is an open, self-hostable portal of educational games for children. TypeScript, static files, no backend in version 1.
 
-Status: milestone 0 in progress, a throwaway prototype in `prototype/`. `docs/prd.md` is the only spec: read it first and use its terms.
+`docs/prd.md` is the only spec: read it first and use its terms.
+
+## Layout
+
+- `sdk/` what a game can ask of the portal; `kit/` optional helpers for games
+- `games/<id>/` and `skills/` content; games import only `sdk`, `kit` and their own files
+- `portal/` catalogue, player and parent area (Preact); `portal/src/session.ts` checks every message from a game
+- `tools/` packer, validator, build and dev server, run by Node without compiling
+- `test/*.test.ts` unit tests; `test/portal.ts` the whole portal in real browsers
+
+## Commands
+
+`npm run dev`, `npm run check` (all checks), `npm test`, `npm run validate -- <game>`, `npm run browser -- <game>` (needs `npm run build`), `npm run cover -- <game>`.
 
 ## Rules
 
