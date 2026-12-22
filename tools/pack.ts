@@ -44,8 +44,8 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     return name
   }
   // The validator reads files with these endings, so no code may hide in a file with another one.
-  const codeFile = (name: string) => {
-    if (!/\.(js|ts|css|json)$/.test(name) && !/^vendor\/.*\.mjs$/.test(name)) throw new Error(`${id}: "${name}" is not a .js, .ts, .css or .json file`)
+  const ending = (name: string, ...allowed: string[]) => {
+    if (!allowed.includes(path.extname(name))) throw new Error(`${id}: "${name}" must end in ${allowed.join(' or ')}`)
     return name
   }
   const read = (name: string) => fs.readFileSync(path.join(folder, name))
@@ -67,7 +67,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
           return { errors: [{ text: `"${args.path}" is not available; import "sdk", "kit" or a relative path` }] }
         const name = resolve(args.resolveDir, args.path)
         if (args.kind === 'url-token') return { path: dataUrl(name), external: true }
-        return { path: path.join(folder, codeFile(name)) }
+        return { path: path.join(folder, ending(name, '.js', '.ts', '.css', '.json')) }
       })
     },
   }
@@ -96,7 +96,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
   await replace(/<script\b[^>]*>([\s\S]*?)<\/script>/gi, async match => {
     const tag = match[0].slice(0, match[0].indexOf('>') + 1)
     const source = attribute(tag, 'src')
-    const name = source === undefined ? 'index.html' : codeFile(resolve(folder, source))
+    const name = source === undefined ? 'index.html' : ending(resolve(folder, source), '.js', '.ts')
     const text = source === undefined ? match[1]! : String(read(name))
     if (attribute(tag, 'type') !== 'module') {
       if (source !== undefined) inlined.add(name)
@@ -111,7 +111,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
   })
   await replace(/<link\b[^>]*>/gi, async match => {
     if (attribute(match[0], 'rel') !== 'stylesheet') throw new Error(`${id}: index.html may link only stylesheets, not ${match[0]}`)
-    const name = codeFile(resolve(folder, attribute(match[0], 'href') ?? ''))
+    const name = ending(resolve(folder, attribute(match[0], 'href') ?? ''), '.css')
     return `<style>${await bundle(String(read(name)), 'css', name)}</style>`
   })
   await replace(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi, async match =>

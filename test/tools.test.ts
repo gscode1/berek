@@ -98,6 +98,10 @@ test('games import only their own files, the SDK and the kit', async () => {
   await assert.rejects(packs(`import '/etc/hosts'`), /not available/)
   for (const name of ['src/a.mjs', 'src/a.jsx', 'src/a.JS', 'assets/a.cts', 'assets/a']) {
     const loaded = loadSite(site({ 'games/local-a/src/main.js': `import '../${name}'`, [`games/local-a/${name}`]: 'new WebSocket("")' }))
-    await assert.rejects(pack(loaded.games[0]!, loaded.skills), /is not a .js, .ts, .css or .json file/, name)
+    await assert.rejects(pack(loaded.games[0]!, loaded.skills), /must end in/, name)
+  }
+  for (const tag of ['<script src="src/a.json"></script>', '<script type="module" src="src/a.json"></script>', '<link rel="stylesheet" href="src/a.json">']) {
+    const loaded = loadSite(site({ 'games/local-a/index.html': page(tag), 'games/local-a/src/a.json': 'new WebSocket("")' }))
+    await assert.rejects(pack(loaded.games[0]!, loaded.skills), /must end in/, tag)
   }
 })
