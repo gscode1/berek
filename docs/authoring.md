@@ -1,0 +1,145 @@
+# Making a game
+
+A game is a folder with a web page. It runs in a sandbox, reports what the child answered, and leaves
+everything else (progress, profiles, pause, offline) to the portal. The design is in [prd.md](prd.md):
+section 6 is the contract, section 8 the rules for content.
+
+## Start
+
+```sh
+npm install
+npx playwright install chromium webkit   # once, for covers and checks
+npm run dev
+```
+
+`npm run dev` prints an address for each game. It shows the game in the real player next to a list of
+the answers it reports. Reload the page after a change; there is nothing to compile.
+
+A private game lives outside this repository, see [self-hosting.md](self-hosting.md). Every command below
+then needs `--site path/to/site.json`.
+
+## The smallest game
+
+`games/my-game/game.json`, with every field described in PRD section 5:
+
+```json
+{
+  "sdk": 1,
+  "title": { "en": "My game" },
+  "description": { "en": "Say whether the answer is right." },
+  "ages": [7, 10],
+  "skills": ["math.multiplication"],
+  "authors": ["your-name"],
+  "license": "MIT",
+  "credits": []
+}
+```
+
+`index.html` needs `</body>` and one module script:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" href="src/style.css"></head>
+<body>
+  <button id="go">Play</button>
+  <p id="task"></p>
+  <button id="yes" hidden>Yes</button>
+  <button id="no" hidden>No</button>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
+```
+
+`src/main.js`, a whole round:
+
+```js
+import { connect } from 'sdk'
+import { plan, retry, sfx } from 'kit'
+
+const SKILL = 'math.multiplication'
+const ITEMS = ['2x2', '2x3', '2x4', '2x5'] // easiest first
+const $ = id => document.getElementById(id)
+const berek = await connect()
+let queue, index, shown
+
+$('go').onclick = async () => {
+  queue = plan(ITEMS, await berek.items(SKILL), { size: 6 })
+  index = 0
+  berek.startRound()
+  ask()
+}
+
+function ask() {
+  const [a, b] = queue[index].split('x').map(Number)
+  shown = a * b + (Math.random() < 0.5 ? 0 : 1)
+  $('task').textContent = `${a} × ${b} = ${shown}?`
+  $('go').hidden = true
+  $('yes').hidden = $('no').hidden = false
+}
+
+function answer(yes) {
+  const item = queue[index]
+  const [a, b] = item.split('x').map(Number)
+  const correct = yes === (shown === a * b)
+  berek.answer({ skill: SKILL, item, correct, choices: 2 })
+  if (correct) sfx.right()
+  else {
+    sfx.wrong()
+    retry(queue, index)
+  }
+  if (++index < queue.length) return ask()
+  berek.endRound()
+  $('task').textContent = 'Done!'
+  $('yes').hidden = $('no').hidden = true
+  $('go').hidden = false
+}
+$('yes').onclick = () => answer(true)
+$('no').onclick = () => answer(false)
+```
+
+A real game also shows the right answer after a mistake. `games/times-table-bridge` is a good example to read.
+
+## Things to know
+
+- **Connecting:** `await connect()` comes first. The portal shows the game once it has connected.
+- **Items:** use the ids from `skills/<skill>.json`. `items()` returns only those the child has answered
+  before, each as `{ state, due }`. `given` is another item's id, or what the child entered.
+- **Mistakes in calls:** in `npm run dev` a wrong call shows a red message and throws. On the built site it
+  is ignored, so play a whole round in the preview and read the list of answers.
+- **Pause:** stop sound and movement in `onPause`, go on in `onResume`. Keep the top right 64×64 px free.
+- **Sound:** use `tone`, `sfx` or `audio()` from the kit, always after a tap. `audio()` returns the shared
+  `AudioContext`; ask for it again before every sound, because it can be replaced after a locked screen.
+- **Files:** HTML and CSS use normal relative paths. JavaScript calls `berek.asset('assets/a.png')`. A file
+  that HTML or CSS already uses is available to JavaScript only if the code contains its full path.
+- **Allowed places:** `index.html`, `game.json`, `cover.webp`, `README.md`, code in `src/`, media in `assets/`,
+  libraries in `vendor/`. Everything in `assets/` and `vendor/` needs an entry in `credits`.
+- **Libraries:** imports from npm do not work. Copy a library into `vendor/` with its licence text and import it
+  by its relative path.
+- **Not allowed:** external addresses (even in comments), browser storage, network calls, dialogs, `eval`.
+- **A new skill:** add `skills/<subject>.<name>.json`. Its item ids are permanent, so choose them with care.
+
+### Kit
+
+| Function | Use |
+|---|---|
+| `plan(items, status, { size, difficultShare, maxUnfinished })` | The questions of a round. `items` starts with the easiest |
+| `retry(queue, index, gap = 3)` | Asks the item at `index` again a few questions later |
+| `shuffle(list)` | A mixed copy |
+| `sfx.tap()`, `.right()`, `.wrong()`, `.win()` | Sounds that are the same in every game |
+| `tone(hertz, { at, length, type, volume, slideTo })` | One note, times in seconds |
+| `audio()` | The `AudioContext` for own recordings |
+
+## Before a pull request
+
+```sh
+npm run cover -- my-game --tap "#go"   # makes cover.webp; needed before the first build
+npm run validate -- my-game
+npm run build
+npm run browser -- my-game             # opens it in two browsers at four sizes
+```
+
+The browser check only opens the game; it cannot play. Play a round yourself on a phone-sized and a
+tablet-sized screen, with mistakes, and check the reported answers.
+
+For the public site, open an issue first and describe the game and any new skill. Private games need no permission.
