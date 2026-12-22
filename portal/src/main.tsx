@@ -28,7 +28,9 @@ function App() {
   }
   useEffect(() => {
     load()
-    addEventListener('hashchange', () => setPage(location.hash))
+    const follow = () => setPage(location.hash)
+    follow() // it may have changed before this listener was added
+    addEventListener('hashchange', follow)
     // Coming back from a game can restore this page from memory with old results.
     addEventListener('pageshow', event => event.persisted && load())
   }, [])

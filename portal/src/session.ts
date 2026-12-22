@@ -89,13 +89,15 @@ export function createSession({ info, profile, language, send, put, load, onConn
     save({ call, json }) {
       if (!Number.isInteger(call) || typeof json !== 'string') return
       const refuse = (error: string) => send({ type: 'result', call: call as number, error })
-      if (json.length > MAX_SAVE) return refuse('save() accepts at most 1 MB')
+      let normal: string
       try {
-        JSON.parse(json)
+        // Measures the text as it will be written later: a number like 1e5 becomes longer.
+        normal = json.length > MAX_SAVE ? json : JSON.stringify(JSON.parse(json))
       } catch {
         return refuse('save() needs JSON')
       }
-      waitingSave = { json, calls: [...(waitingSave?.calls ?? []), call as number].slice(-1000) }
+      if (normal.length > MAX_SAVE) return refuse('save() accepts at most 1 MB')
+      waitingSave = { json: normal, calls: [...(waitingSave?.calls ?? []), call as number].slice(-1000) }
       if (paused || performance.now() - lastSave >= SAVE_INTERVAL) flushSave()
       else saveTimer ??= setTimeout(flushSave, SAVE_INTERVAL)
     },

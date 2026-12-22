@@ -31,7 +31,7 @@ export const hash = (...parts: (string | Buffer)[]) => {
 }
 
 // Keeps code from closing its script element or starting an HTML comment in it.
-const inScript = (code: string) => `<script>${code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`
+const inScript = (code: string, type = '') => `<script${type}>${code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`
 
 export async function pack(game: Site['games'][number], skills: Site['skills'], { dev = false } = {}): Promise<PackedGame> {
   const { id, folder, info } = game
@@ -68,8 +68,8 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
   }
   const bundle = async (contents: string, loader: 'js' | 'css', from: string) => {
     const result = await esbuild.build({
-      stdin: { contents, loader, resolveDir: path.join(folder, path.dirname(from)), sourcefile: from },
-      bundle: true, write: false, format: 'iife', charset: 'utf8', target: 'es2022', logLevel: 'silent', plugins: [ownFiles],
+      stdin: { contents, loader, resolveDir: path.join(folder, path.dirname(from)), sourcefile: path.basename(from) },
+      bundle: true, write: false, format: 'esm', charset: 'utf8', target: 'es2022', logLevel: 'silent', plugins: [ownFiles],
     })
     return result.outputFiles[0]!.text
   }
@@ -101,7 +101,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     if (modules.length) throw new Error(`${id}: use one module script, and import the other files from it`)
     const bundled = await bundle(text, 'js', name)
     code.push(bundled)
-    modules.push(inScript(bundled))
+    modules.push(inScript(bundled, ' type="module"'))
     return ''
   })
   await replace(/<link\b[^>]*>/gi, async match => {

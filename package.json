@@ -11,10 +11,12 @@
     "dev": "node tools/dev.ts",
     "build": "node tools/build.ts",
     "validate": "node tools/validate.ts",
+    "cover": "node tools/cover.ts",
     "typecheck": "tsc",
     "test": "node --test 'test/*.test.ts'",
+    "test:portal": "node test/portal.ts",
     "browser": "node tools/browser.ts",
-    "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser"
+    "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser && npm run test:portal"
   },
   "devDependencies": {
     "@fontsource/baloo-2": "5.3.1",
