@@ -70,6 +70,10 @@ test('forbidden code is found', () => {
   assert.match(check('\nnew RTCPeerConnection()'), /main.js:2/)
   assert.match(check('const a = "https://example.org"'), /external addresses/)
   assert.match(check('x'.repeat(3000)), /not readable/)
+  for (const name of ['src/a.mjs', 'src/a.jsx', 'assets/a.cts', 'src/a.JS', 'src/a.txt']) {
+    const loaded = loadSite(site({ [`games/local-a/${name}`]: 'new WebSocket("")' }))
+    assert.ok(gameProblems(loaded.games[0]!).some(problem => problem.startsWith(name)), name)
+  }
 })
 
 test('a packed game holds everything, and its policy comes before its markup', async () => {

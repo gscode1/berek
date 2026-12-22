@@ -92,6 +92,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     const tag = match[0].slice(0, match[0].indexOf('>') + 1)
     const source = attribute(tag, 'src')
     const name = source === undefined ? 'index.html' : resolve(folder, source)
+    if (source !== undefined && !/\.(js|ts)$/.test(name)) throw new Error(`${id}: "${name}" is not a .js or .ts file`)
     const text = source === undefined ? match[1]! : String(read(name))
     if (attribute(tag, 'type') !== 'module') {
       if (source !== undefined) inlined.add(name)
