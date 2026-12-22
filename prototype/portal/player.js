@@ -21,7 +21,8 @@ function asJson(value, limit) {
 
 async function start() {
   if (!GAMES.includes(game)) throw new Error('unknown game')
-  const started = performance.now()
+  let started = performance.now()
+  let reported = {}
   const network = await online() ? 'online' : 'offline'
   const { html, source } = await loadGame(game, game === 'test' ? published() : 1)
   const frame = document.createElement('iframe')
@@ -33,7 +34,8 @@ async function start() {
   const handlers = {
     async connect() {
       const saved = (await get(`save:${game}`))?.data ?? null
-      send({ type: 'connected', saved, source, loadMs: Math.round(performance.now() - started) })
+      send({ type: 'connected', saved, source, loadMs: started && Math.round(performance.now() - started) })
+      started = null // after a reload this would measure play time
       message.hidden = true
     },
     async save({ data }) {
@@ -42,8 +44,10 @@ async function start() {
     },
     async report({ results, version }) {
       const clean = asJson(results, MAX_RESULTS)
-      if (!validResults(clean)) return
-      const data = { game, version: Number.isInteger(version) ? version : 1, mode: mode(), network, results: clean }
+      // Results from before a reload stay part of the same run.
+      if (!validResults(clean) || !validResults({ ...reported, ...clean })) return
+      reported = { ...reported, ...clean }
+      const data = { game, version: Number.isInteger(version) ? version : 1, mode: mode(), network, results: reported }
       await put({ id: run, data })
     },
   }

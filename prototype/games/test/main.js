@@ -105,7 +105,7 @@ berek.connect().then(({ saved, source, loadMs }) => {
   const reloaded = Boolean(saved?.reloading)
   berek.save({ starts })
   $('version').textContent = berek.version
-  $('info').textContent = `Start number ${starts}, from ${source}, ready in ${loadMs} ms.`
+  $('info').textContent = `Start number ${starts}, from ${source}, ${loadMs === null ? 'reloaded' : `ready in ${loadMs} ms`}.`
 
   $('start').onclick = async () => {
     const Context = window.AudioContext ?? window.webkitAudioContext
@@ -114,8 +114,8 @@ berek.connect().then(({ saved, source, loadMs }) => {
     if (navigator.audioSession) navigator.audioSession.type = 'playback'
     $('start').hidden = true
     $('game').hidden = false
-    record('start', `${source}, ${loadMs} ms, start number ${starts}`)
     if (reloaded) record('reload', 'ok, saved data came back')
+    else record('start', `${source}, ${loadMs} ms, start number ${starts}`)
     await check('sound unlocked by tap', async () => {
       await wake()
       expect(context.state === 'running', context.state)
@@ -130,7 +130,7 @@ berek.connect().then(({ saved, source, loadMs }) => {
     }
     await check('font', font)
     await check('Phaser image and sound', phaser)
-    record('checks', 'finished')
+    record(reloaded ? 'checks after reload' : 'checks', 'finished')
   }
 
   $('reload').onclick = () => {

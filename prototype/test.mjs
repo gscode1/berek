@@ -56,15 +56,19 @@ async function run(name, type, options, port) {
     assert.equal(online.version, 1)
     log(`online: all checks passed (${online.results.start})`)
 
+    await game().getByRole('button', { name: 'Heard it' }).first().click()
     await game().locator('#reload').click()
     await until(() => game()?.locator('#start').isVisible().catch(() => false), 'game returns after reload')
     await until(async () => (await game().locator('#info').textContent()).includes('Start number 2'), 'saved data after reload')
     await game().locator('#start').click()
     await until(async () => (await last()).results.reload, 'reload recorded')
-    log('reload: saved data came back')
+    const reloaded = (await last()).results
+    assert.equal(reloaded['sound, normal'], 'heard')
+    assert.equal(reloaded.start, online.results.start)
+    log('reload: saved data came back, earlier results kept')
 
     // The game's own reports would replace this one, so wait for the last of them.
-    await until(async () => (await last()).results.checks, 'checks finish after reload')
+    await until(async () => (await last()).results['checks after reload'], 'checks finish after reload')
     await game().evaluate(() => parent.postMessage({ type: 'report', results: new Map([['big', 'x'.repeat(100_000)]]), version: 1 }, '*'))
     await page.waitForTimeout(300)
     assert.equal(await page.evaluate(async () => {
