@@ -270,7 +270,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
     <>
       <h2>{t.data}</h2>
       <div class="card">
-        <p style="margin-top:0">{t.dataText}</p>
+        <p style="margin-top:0">{isSignedIn() ? t.dataTextAccount : t.dataText}</p>
         <p role="status">{kept ? t.protected : refused ? t.protectRefused : t.notProtected}</p>
         <div class="row">
           <button onClick={download} disabled={!records.length}>{t.exportData}</button>
