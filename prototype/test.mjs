@@ -63,6 +63,8 @@ async function run(name, type, options, port) {
     await until(async () => (await last()).results.reload, 'reload recorded')
     log('reload: saved data came back')
 
+    // The game's own reports would replace this one, so wait for the last of them.
+    await until(async () => (await last()).results.checks, 'checks finish after reload')
     await game().evaluate(() => parent.postMessage({ type: 'report', results: new Map([['big', 'x'.repeat(100_000)]]), version: 1 }, '*'))
     await page.waitForTimeout(300)
     assert.equal(await page.evaluate(async () => {
