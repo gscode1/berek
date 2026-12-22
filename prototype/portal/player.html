@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The game inherits this policy, so this is the only page that allows inline scripts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'self' data: blob:; frame-src 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Berek test: game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="player">
+<p id="message" role="status">Loading…</p>
+<a id="exit" class="button" href="./" aria-label="Exit">✕</a>
+<script type="module" src="player.js"></script>
+</body>
+</html>

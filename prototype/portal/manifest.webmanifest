@@ -1,0 +1,9 @@
+{
+  "name": "Berek test",
+  "short_name": "Berek test",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#f4f6fb",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

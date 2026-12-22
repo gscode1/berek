@@ -2,7 +2,7 @@
 
 Berek is an open, self-hostable portal of educational games for children. TypeScript, static files, no backend in version 1.
 
-Status: milestone 0 not started. `docs/prd.md` is the only spec: read it first and use its terms.
+Status: milestone 0 in progress, a throwaway prototype in `prototype/`. `docs/prd.md` is the only spec: read it first and use its terms.
 
 ## Rules
 
