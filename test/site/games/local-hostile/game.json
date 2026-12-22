@@ -1,0 +1,10 @@
+{
+  "sdk": 1,
+  "title": { "en": "Hostile game" },
+  "description": { "en": "Tries to break out of the sandbox. Every attempt must fail." },
+  "ages": [7, 10],
+  "skills": ["math.multiplication"],
+  "authors": ["Berek"],
+  "license": "MIT",
+  "credits": []
+}
