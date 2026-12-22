@@ -16,7 +16,7 @@ interface Options {
   profile: string
   language: string
   send(message: PortalMessage): void
-  put(records: DataRecord[]): Promise<unknown>
+  put(record: DataRecord): Promise<unknown>
   load(): Promise<DataRecord[]>
   onConnect(): void
   /** The device refused to store something, for example because it is full. */
@@ -30,6 +30,7 @@ export function createSession({ info, profile, language, send, put, load, onConn
   let rounds = 0
   let paused = false
   let playedSince = 0
+  let unwritten = false // the round has changed since it was last stored
   let waitingSave: { json: string; calls: number[] } | undefined
   let lastSave = -Infinity
   let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -37,27 +38,39 @@ export function createSession({ info, profile, language, send, put, load, onConn
   let writing: Promise<unknown> = Promise.resolve()
 
   const base = () => ({ profile, updated: new Date().toISOString() })
-  const write = (record: DataRecord) => {
-    writing = writing.then(() => put([record])).catch(onFailure)
-    return writing
+  /** Tells whether the record was stored. */
+  const write = (record: DataRecord): Promise<boolean> => {
+    const written = writing.then(() => put(record)).then(() => true, () => {
+      onFailure()
+      return false
+    })
+    writing = written
+    return written
   }
 
   function countTime() {
     const time = performance.now()
-    if (round && !paused) round.data.seconds += (time - playedSince) / 1000
+    if (round && !paused) {
+      round.data.seconds += (time - playedSince) / 1000
+      unwritten = true
+    }
     playedSince = time
   }
 
   function storeRound() {
     if (!round) return
     countTime()
+    // A tab in the background must not overwrite what a parent has changed in the meantime.
+    if (!unwritten) return
     if (!round.data.answers.length && round.data.seconds < MIN_SECONDS) return
+    unwritten = false
     void write(structuredClone({ ...round, ...base(), data: { ...round.data, seconds: Math.round(round.data.seconds) } }))
   }
 
   function closeRound(completed: boolean) {
     if (!round) return
     round.data.completed = completed
+    unwritten ||= completed
     storeRound()
     round = undefined
   }
@@ -73,7 +86,7 @@ export function createSession({ info, profile, language, send, put, load, onConn
     const record: SaveRecord = {
       ...base(), id: `${profile}:${info.id}`, kind: 'save', data: { game: info.id, version: info.version, state: JSON.parse(json) },
     }
-    void write(record).then(() => calls.forEach(call => send({ type: 'result', call })))
+    void write(record).then(stored => calls.forEach(call => send({ type: 'result', call, ...(!stored && { error: 'the device could not store the data' }) })))
   }
 
   const handlers: Record<string, (message: Record<string, unknown>) => unknown> = {
@@ -142,6 +155,7 @@ export function createSession({ info, profile, language, send, put, load, onConn
       if (!paused) {
         countTime()
         paused = true
+        flushSave() // the page may be gone before the game answers
         const answered = new Promise<void>(resolve => (onPaused = resolve))
         send({ type: 'pause' })
         await Promise.race([answered, new Promise(resolve => setTimeout(resolve, PAUSE_TIMEOUT))])

@@ -5,7 +5,7 @@ import { removeOffline, savedGames, saveOffline } from './packages.ts'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { device } from './store.ts'
 import { language, languageName, localized, t } from './text.ts'
-import type { CatalogueGame, Skill } from './types.ts'
+import type { CatalogueGame } from './types.ts'
 
 /** The part of a skill id before the first dot, after the prefix for private skills. */
 const subjectsOf = (game: CatalogueGame) => [...new Set(game.skills.map(skill => skill.replace(/^local-/, '').split('.')[0]!))]
@@ -80,7 +80,7 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
         {!games.length && <p>{t.noGames}</p>}
         <ul class="games">
           {games.map(game => (
-            <GameCard key={game.id} game={game} skills={catalogue.skills} saved={saved.has(game.id)} online={online} onSaved={refreshSaved} />
+            <GameCard key={game.id} game={game} saved={saved.has(game.id)} online={online} onSaved={refreshSaved} />
           ))}
         </ul>
       </main>
@@ -91,7 +91,7 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
 }
 
 function GameCard({ game, saved, online, onSaved }: {
-  game: CatalogueGame; skills: Record<string, Skill>; saved: boolean; online: boolean; onSaved(): Promise<void>
+  game: CatalogueGame; saved: boolean; online: boolean; onSaved(): Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)

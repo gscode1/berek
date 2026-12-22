@@ -24,7 +24,7 @@ export function readBackup(text: string): DataRecord[] | 'damaged' | 'newer' {
   // Copies only the known fields of each record.
   const records = data.records.map(({ id, profile, kind, updated, data }) => ({ id, profile, kind, updated, data }) as DataRecord)
   const profiles = new Set(records.filter(record => record.kind === 'profile').map(record => record.id))
-  return records.every(record => profiles.has(record.profile)) ? records : 'damaged'
+  return records.filter(record => profiles.has(record.profile))
 }
 
 export interface Merge {

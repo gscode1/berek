@@ -1,7 +1,7 @@
 import { loadGame } from './packages.ts'
 import { currentProfile } from './profiles.ts'
 import { createSession } from './session.ts'
-import { putRecords, recordsOf } from './store.ts'
+import { putPlayed, recordsOf } from './store.ts'
 import { currentLanguage, language, localized, t } from './text.ts'
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -32,7 +32,7 @@ async function start() {
     profile: profile.id,
     language: info.languages.includes(language) ? language : info.languages.includes('en') ? 'en' : currentLanguage(info.languages),
     send: data => frame.contentWindow?.postMessage(data, '*'),
-    put: putRecords,
+    put: putPlayed,
     load: () => recordsOf(profile.id),
     onConnect: () => (message.hidden = true),
     onFailure: () => {

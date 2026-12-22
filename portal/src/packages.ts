@@ -10,8 +10,10 @@ export async function loadCatalogue(): Promise<Catalogue> {
   try {
     const response = await fetch('catalogue.json', { cache: 'no-cache', signal: AbortSignal.timeout(4000) })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    await cache.put('catalogue.json', response.clone())
-    return await response.json()
+    const copy = response.clone()
+    const catalogue: Catalogue = await response.json() // the login page of a public network fails here
+    await cache.put('catalogue.json', copy)
+    return catalogue
   } catch (error) {
     const saved = await cache.match('catalogue.json')
     if (!saved) throw error
@@ -19,7 +21,7 @@ export async function loadCatalogue(): Promise<Catalogue> {
   }
 }
 
-/** Packed files are named games/<id>.<hash>.html, and an id has no dot. */
+/** Packed files are named games/<id>.<hash>.json, and an id has no dot. */
 const idOf = (url: string) => url.match(/\/games\/([a-z0-9-]+)\.[^/]*$/)?.[1]
 const savedFiles = async (id: string) => (await (await games()).keys()).filter(request => idOf(request.url) === id)
 
@@ -27,9 +29,9 @@ export async function savedGames(): Promise<Set<string>> {
   return new Set((await (await games()).keys()).map(request => idOf(request.url)!))
 }
 
-export async function saveOffline(game: CatalogueGame): Promise<void> {
+export async function saveOffline(game: CatalogueGame, signal?: AbortSignal): Promise<void> {
   const cache = await games()
-  await cache.addAll([game.file, game.cover])
+  await cache.addAll([game.file, game.cover].map(file => new Request(file, { signal })))
   const current = [game.file, game.cover].map(file => new URL(file, location.href).href)
   for (const request of await savedFiles(game.id)) if (!current.includes(request.url)) await cache.delete(request)
 }
@@ -46,8 +48,9 @@ export async function loadGame(id: string): Promise<PackedGame> {
     const game = (await loadCatalogue()).games.find(other => other.id === id)
     if (!game) throw new Error(`there is no game "${id}"`)
     if (saved) {
-      // Moves a saved game to the newest version before it starts, never during play.
-      if (!(await cache.match(game.file))) await saveOffline(game)
+      // Moves a saved game to the newest version before it starts, never during play. On a slow
+      // connection the child plays the old version instead of waiting.
+      if (!(await cache.match(game.file))) await saveOffline(game, AbortSignal.timeout(15_000))
       return await (await cache.match(game.file))!.json()
     }
     const response = await fetch(game.file)

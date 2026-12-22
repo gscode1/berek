@@ -1,7 +1,7 @@
 // The race: questions, places, coins and movement. Nothing here draws the road.
-import { plan, retry, tone } from 'kit'
+import { plan, retry, shuffle, tone } from 'kit'
 import { CHAR, head } from './characters.js'
-import { $, calm, clamp, esc, pick, shuffle } from './helpers.js'
+import { $, calm, clamp, esc, pick } from './helpers.js'
 import { berek, earn, player, savePlayer } from './player.js'
 import { show, showEnd } from './screens.js'
 import { sounds } from './sounds.js'

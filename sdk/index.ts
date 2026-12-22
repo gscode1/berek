@@ -45,14 +45,19 @@ let lastCall = 0
 let inRound = false
 
 function mistake(text: string) {
-  if (packed.dev) throw new Error(`Berek SDK: ${text}`)
+  if (packed.dev) {
+    const note = Object.assign(document.createElement('pre'), { textContent: `Berek SDK: ${text}` })
+    note.style.cssText = 'position:fixed;inset:auto 0 0;z-index:99999;margin:0;padding:12px;background:#a00;color:#fff;font:16px monospace;white-space:pre-wrap'
+    document.body.append(note)
+    throw new Error(note.textContent!)
+  }
   console.warn(`Berek SDK: ${text}`)
 }
 
 function asset(path: string) {
   if (!urls[path]) {
     const file = packed.files[path]
-    if (!file) throw new Error(`Berek SDK: there is no file "${path}" in this game`)
+    if (!file) throw new Error(`Berek SDK: there is no file "${path}" in assets/ or vendor/. A file that HTML or CSS already uses is included only if the code contains its full path.`)
     const bytes = Uint8Array.from(atob(file.data), character => character.charCodeAt(0))
     urls[path] = URL.createObjectURL(new Blob([bytes], { type: file.type }))
   }

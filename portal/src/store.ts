@@ -45,6 +45,15 @@ export const putRecords = (list: DataRecord[]) => transaction('readwrite', (reco
     unsent.put({ id: record.id })
   }
 })
+/** Stores what a game reports, unless the player was deleted in another tab. */
+export const putPlayed = (record: DataRecord) => transaction('readwrite', async (records, unsent) => {
+  if (!(await wait(records.get(record.profile)))) return
+  const before = await wait<DataRecord | undefined>(records.get(record.id))
+  // Only a parent decides this, perhaps while the game is still open.
+  if (record.kind === 'round' && before?.kind === 'round') record.data.ignored = before.data.ignored
+  records.put(record)
+  unsent.put({ id: record.id })
+})
 export const deleteProfile = (id: string) => transaction('readwrite', async (records, unsent) => {
   await removeProfile(id, records, unsent)
   unsent.put({ id, deleted: true })

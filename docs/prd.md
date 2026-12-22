@@ -298,6 +298,7 @@ Optional functions for what most learning games repeat. A function enters the ki
 |---|---|
 | `plan` | Choose the items for a round |
 | `retry` | Bring a missed item back later in the same round |
+| `shuffle` | Mix a list, for example the options to choose from |
 | `sfx`, `tone` | Short sound effects and single notes without audio files |
 | `audio` | One audio context that plays when muted and recovers after a locked screen |
 

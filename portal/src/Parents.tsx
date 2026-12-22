@@ -7,8 +7,8 @@ import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { skillProgress } from './progress.ts'
 import type { ItemProgress } from './progress.ts'
-import type { ProfileRecord, RoundRecord } from './records.ts'
-import { deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
+import type { ProfileRecord, RoundRecord, SaveRecord } from './records.ts'
+import { allRecords, deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
 import { isSignedIn, signOut } from './sync.ts'
 import { language, languageName, localized, t } from './text.ts'
 import type { Catalogue, Skill } from './types.ts'
@@ -56,6 +56,11 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
   const profile = profiles.find(({ id }) => id === chosen) ?? profiles[0]
   const rounds = records.filter(record => record.kind === 'round' && record.profile === profile?.id) as RoundRecord[]
   const name = profile?.data.nickname || t.player
+  const saveTitle = (save: SaveRecord) => {
+    const owner = profiles.find(({ id }) => id === save.profile)?.data
+    const game = catalogue.games.find(({ id }) => id === save.data.game)
+    return `${owner?.picture ?? ''} ${owner?.nickname ?? ''} · ${game ? localized(game.title) : save.data.game}`
+  }
 
   return (
     <main class="parents">
@@ -78,7 +83,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
           </div>
         </>
       )}
-      <DeviceData records={records} reload={reload} />
+      <DeviceData records={records} saveTitle={saveTitle} reload={reload} />
       {catalogue.sync && <Account outcome={outcome} reload={reload} />}
       <h2>{t.language}</h2>
       <div class="row">
@@ -88,7 +93,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
       </div>
       <Licenses catalogue={catalogue} />
       {editing && <PlayerEditor profile={profile} onClose={() => setEditing(false)} onSaved={async () => { await reload(); setEditing(false) }} />}
-      {joining && <Join profile={profile!} profiles={profiles} records={records} onClose={() => setJoining(false)} reload={reload} />}
+      {joining && <Join profile={profile!} profiles={profiles} saveTitle={saveTitle} onClose={() => setJoining(false)} reload={reload} />}
       {deleting && (
         <Confirm text={isSignedIn() ? t.deletePlayerEverywhere(name) : t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
           await deleteProfile(profile!.id)
@@ -105,14 +110,14 @@ function Results({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: 
     .map(([id, skill]) => ({ id, skill, progress: skillProgress(id, skill.replaced, played) }))
     .filter(({ progress }) => progress.length)
   const hard = skills
-    .flatMap(({ skill, progress }) => progress.filter(item => item.state === 'difficult').map(item => ({ skill, ...item })))
+    .flatMap(({ id, skill, progress }) => progress.filter(item => item.state === 'difficult').map(item => ({ skillId: id, skill, ...item })))
     .sort((a, b) => b.recentMistakes - a.recentMistakes || (a.lastMistake < b.lastMistake ? 1 : -1))
   return (
     <>
       <h2>{t.hardest}</h2>
       {!hard.length && <p class="card">{t.nothingHard}</p>}
       <ol class="hard">
-        {hard.slice(0, 5).map(item => <HardItem key={item.item} {...item} />)}
+        {hard.slice(0, 5).map(item => <HardItem key={`${item.skillId}/${item.item}`} {...item} />)}
       </ol>
       {skills.map(({ id, skill, progress }) => <SkillCard key={id} skill={skill} progress={progress} />)}
       <details class="card"><summary>{t.howItWorks}</summary><p>{t.howItWorksText}</p></details>
@@ -123,10 +128,10 @@ function Results({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: 
 }
 
 /** The wrong answer is an item id when it is one, and then parents see that item's text. */
-const givenText = (skill: Skill, given: string) => skill.items[given] ?? given
+const commonMistakes = (skill: Skill, given: ItemProgress['given']) => given.slice(0, 2).map(([answer]) => skill.items[answer] ?? answer).join(', ')
 
 function HardItem({ skill, item, given, recentMistakes, recentRounds }: ItemProgress & { skill: Skill }) {
-  const often = given.slice(0, 2).map(([answer]) => givenText(skill, answer)).join(', ')
+  const often = commonMistakes(skill, given)
   return (
     <li>
       <strong>{skill.items[item] ?? item}</strong>
@@ -160,7 +165,7 @@ function SkillCard({ skill, progress }: { skill: Skill; progress: ItemProgress[]
                 <th scope="row">{skill.items[item.item] ?? item.item}</th>
                 <td><span class={`key ${item.state}`}>{t[item.state]}</span></td>
                 <td>{item.due && t.toReview}</td>
-                <td>{item.answers} {t.answers}</td>
+                <td>{item.answers} {t.answers}{item.given.length > 0 && <small>{t.oftenSays}: {commonMistakes(skill, item.given)}</small>}</td>
               </tr>
             ))}
           </tbody>
@@ -223,16 +228,17 @@ function Rounds({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: R
   )
 }
 
-function DeviceData({ records, reload }: { records: PageProps['records']; reload(): Promise<void> }) {
+function DeviceData({ records, saveTitle, reload }: { records: PageProps['records']; saveTitle(save: SaveRecord): string; reload(): Promise<void> }) {
   const [message, setMessage] = useState('')
   const [merge, setMerge] = useState<Merge>()
   const [deleting, setDeleting] = useState(false)
   const [kept, setKept] = useState<boolean>()
   if (kept === undefined) navigator.storage?.persisted?.().then(setKept, () => setKept(false))
 
-  const download = () => {
+  // Another tab may have played on since this page read the records.
+  const download = async () => {
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(createBackup(records))], { type: 'application/json' }))
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(createBackup(await allRecords()))], { type: 'application/json' }))
     link.download = `berek-${now().slice(0, 10)}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
@@ -248,7 +254,8 @@ function DeviceData({ records, reload }: { records: PageProps['records']; reload
     if (backup === 'damaged') return setMessage(t.importDamaged)
     if (backup === 'newer') return setMessage(t.importNewer)
     // The account remembers deleted players, so a restored one has to come back as a new player.
-    const result = mergeBackup(records, isSignedIn() ? renewIds(backup, records) : backup)
+    const here = await allRecords()
+    const result = mergeBackup(here, isSignedIn() ? renewIds(backup, here) : backup)
     if (result.conflicts.length) setMerge(result)
     else await finish(result)
   }
@@ -273,17 +280,22 @@ function DeviceData({ records, reload }: { records: PageProps['records']; reload
         {message && <p role="status">{message}</p>}
         <details><summary>{t.installTitle}</summary><p>{t.installSteps}</p></details>
       </div>
-      {merge && <ChooseSaves merge={merge} text={t.whichSave} names={[t.keepDevice, t.keepBackup]} onClose={() => setMerge(undefined)} onDone={finish} />}
+      {merge && <ChooseSaves merge={merge} title={saveTitle} text={t.whichSave} names={[t.keepDevice, t.keepBackup]} onClose={() => setMerge(undefined)} onDone={finish} />}
       {deleting && <Confirm text={isSignedIn() ? t.deleteAllHere : t.deleteAllSure} onClose={() => setDeleting(false)} onConfirm={async () => { await signOut(); await deleteEverything(); await reload() }} />}
     </>
   )
 }
 
 /** One child who has a player on two devices: moves everything from another player to this one. */
-function Join({ profile, profiles, records, onClose, reload }: {
-  profile: ProfileRecord; profiles: ProfileRecord[]; records: PageProps['records']; onClose(): void; reload(): Promise<void>
+function Join({ profile, profiles, saveTitle, onClose, reload }: {
+  profile: ProfileRecord; profiles: ProfileRecord[]; saveTitle(save: SaveRecord): string; onClose(): void; reload(): Promise<void>
 }) {
   const [other, setOther] = useState<ProfileRecord>()
+  const [merge, setMerge] = useState<Merge>()
+  const choose = async (from: ProfileRecord) => {
+    setMerge(joinProfiles(await allRecords(), from.id, profile.id))
+    setOther(from)
+  }
   const nameOf = ({ data }: ProfileRecord) => `${data.picture} ${data.nickname || t.player}`
   const finish = async ({ changed }: Merge) => {
     await putRecords(changed)
@@ -291,17 +303,16 @@ function Join({ profile, profiles, records, onClose, reload }: {
     await reload()
     onClose()
   }
-  if (other) {
-    const merge = joinProfiles(records, other.id, profile.id)
-    if (merge.conflicts.length) return <ChooseSaves merge={merge} text={t.whichSaveJoin} names={[nameOf(profile), nameOf(other)]} onClose={onClose} onDone={finish} />
+  if (other && merge?.conflicts.length)
+    return <ChooseSaves merge={merge} title={saveTitle} text={t.whichSaveJoin} names={[nameOf(profile), nameOf(other)]} onClose={onClose} onDone={finish} />
+  if (other && merge)
     return <Confirm text={t.joinSure(nameOf(other), nameOf(profile))} action={t.join} onClose={onClose} onConfirm={() => finish(merge)} />
-  }
   return (
     <Dialog onClose={onClose}>
       <div class="stack">
         <h2>{t.joinPlayers}</h2>
         <p>{t.joinText(nameOf(profile))}</p>
-        {profiles.filter(({ id }) => id !== profile.id).map(item => <button key={item.id} onClick={() => setOther(item)}>{nameOf(item)}</button>)}
+        {profiles.filter(({ id }) => id !== profile.id).map(item => <button key={item.id} onClick={() => void choose(item)}>{nameOf(item)}</button>)}
         <button class="quiet" onClick={onClose}>{t.cancel}</button>
       </div>
     </Dialog>
@@ -309,8 +320,8 @@ function Join({ profile, profiles, records, onClose, reload }: {
 }
 
 /** Asks about one saved game after the other. */
-function ChooseSaves({ merge, text, names, onClose, onDone }: {
-  merge: Merge; text: string; names: [device: string, other: string]; onClose(): void; onDone(merge: Merge): Promise<void>
+function ChooseSaves({ merge, title, text, names, onClose, onDone }: {
+  merge: Merge; title(save: SaveRecord): string; text: string; names: [device: string, other: string]; onClose(): void; onDone(merge: Merge): Promise<void>
 }) {
   const [conflict, ...rest] = merge.conflicts
   const [state, setState] = useState({ changed: merge.changed, conflict, rest })
@@ -324,7 +335,7 @@ function ChooseSaves({ merge, text, names, onClose, onDone }: {
   return (
     <Dialog onClose={onClose}>
       <div class="stack">
-        <h2>{state.conflict!.device.data.game}</h2>
+        <h2>{title(state.conflict!.device)}</h2>
         <p>{text}</p>
         <button onClick={() => choose(false)}>{names[0]}, {time.format(new Date(state.conflict!.device.updated))}</button>
         <button onClick={() => choose(true)}>{names[1]}, {time.format(new Date(state.conflict!.other.updated))}</button>
