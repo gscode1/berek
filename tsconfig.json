@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["sdk", "kit", "portal", "tools", "test"]
+  "include": ["sdk", "kit", "portal", "server", "tools", "test"]
 }
