@@ -1,6 +1,7 @@
 import { GAMES, get, loadGame, mode, online, published, put, validResults } from './lib.js'
 
 const MAX_SAVE = 1_000_000
+const MAX_RESULTS = 25_000
 const game = new URLSearchParams(location.search).get('game')
 const message = document.getElementById('message')
 const run = `run:${new Date().toISOString()}`
@@ -40,8 +41,9 @@ async function start() {
       if (clean !== undefined) await put({ id: `save:${game}`, data: clean })
     },
     async report({ results, version }) {
-      if (!validResults(results)) return
-      const data = { game, version: Number.isInteger(version) ? version : 1, mode: mode(), network, results }
+      const clean = asJson(results, MAX_RESULTS)
+      if (!validResults(clean)) return
+      const data = { game, version: Number.isInteger(version) ? version : 1, mode: mode(), network, results: clean }
       await put({ id: run, data })
     },
   }

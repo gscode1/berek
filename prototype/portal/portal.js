@@ -22,7 +22,7 @@ async function show() {
     'Game saved offline': await savedVersion('test').then(version => version ? `version ${version}` : 'no'),
     'Published version': published(),
     'Data first created': records.find(record => record.id === 'created').data,
-    'Game starts saved': Number(save?.data?.starts) || 0,
+    'Game starts saved': Number.isInteger(save?.data?.starts) ? save.data.starts : 0,
     'Data protected': await navigator.storage?.persisted?.() ? 'yes' : 'no',
   }
   $('status').replaceChildren()

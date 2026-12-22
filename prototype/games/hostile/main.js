@@ -41,6 +41,7 @@ berek.connect().then(async () => {
   // Malformed messages must be dropped or cleaned, and must not break the portal page.
   parent.postMessage({ type: 'report', results: { bad: { nested: true } }, version: 1 }, '*')
   parent.postMessage({ type: 'report', results: null }, '*')
+  parent.postMessage({ type: 'report', results: new Map([['big', 'x'.repeat(2_000_000)]]), version: 1 }, '*')
   parent.postMessage({ type: 'save', data: null }, '*')
   parent.postMessage({ type: 'save', data: 1n }, '*')
   parent.postMessage({ type: 'save', data: new Map([['big', 'x'.repeat(2_000_000)]]) }, '*')

@@ -63,6 +63,13 @@ async function run(name, type, options, port) {
     await until(async () => (await last()).results.reload, 'reload recorded')
     log('reload: saved data came back')
 
+    await game().evaluate(() => parent.postMessage({ type: 'report', results: new Map([['big', 'x'.repeat(100_000)]]), version: 1 }, '*'))
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(async () => {
+      const { all } = await import('./lib.js')
+      return (await all()).some(record => record.data?.results instanceof Map)
+    }), false, 'a Map must never be stored as results')
+
     await page.evaluate(async () => (await import('./lib.js')).publish(2))
     assert.equal(await game().locator('#version').textContent(), '1')
 
@@ -82,7 +89,7 @@ async function run(name, type, options, port) {
     await page.goto(`${url}player.html?game=hostile`)
     const hostile = await until(async () => {
       const run = await last()
-      return run?.game === 'hostile' && run
+      return run?.game === 'hostile' && Object.keys(run.results).length > 0 && run
     }, 'hostile game reports')
     await page.waitForTimeout(2500)
     assert.deepEqual(failures(hostile.results), [])
@@ -97,6 +104,17 @@ async function run(name, type, options, port) {
     assert.deepEqual(saved, {})
     await until(() => page.locator('#results details').count(), 'portal shows results after bad messages')
     log('hostile: malformed messages were cleaned or dropped')
+
+    // Valid JSON that throws when converted to a number, stored as the test game's own save.
+    await page.evaluate(async () => {
+      const { get, put } = await import('./lib.js')
+      window.kept = await get('save:test')
+      await put({ id: 'save:test', data: { starts: { valueOf: 1, toString: 1 } } })
+    })
+    const kept = await page.evaluate(() => window.kept)
+    await page.reload()
+    await until(() => page.locator('#results details').count(), 'portal shows results despite a crafted save')
+    await page.evaluate(async record => (await import('./lib.js')).put(record), kept)
 
     const before = await page.evaluate(async () => (await (await import('./lib.js')).all()).length)
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()])
