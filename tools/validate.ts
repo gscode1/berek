@@ -42,10 +42,6 @@ export function gameProblems({ folder }: Site['games'][number]): string[] {
   if (files.some(file => file.startsWith('vendor/')) && !files.some(file => /^vendor\/.*licen[cs]e/i.test(file)))
     problems.push('vendor/ needs the licence text of each library')
   for (const file of files) {
-    // Only names that the scan below reads. The packer would also load .mjs, .jsx or .JS.
-    if (!file.startsWith('vendor/') && /\.([cm][jt]s|[jt]sx)$/i.test(file)) problems.push(`${file}: use .js or .ts`)
-    if (/\.(html|js|ts|css|svg)$/i.test(file) && !/\.(html|js|ts|css|svg)$/.test(file)) problems.push(`${file}: write the ending in small letters`)
-    if (/^(src\/|[^/]+$)/.test(file) && !/\.(html|js|ts|css|svg|json|md|webp)$/.test(file)) problems.push(`${file}: code must be .js, .ts or .css`)
     if (!/^(index\.html|game\.json|cover\.webp|README\.md|(src|assets|vendor)\/.+)$/.test(file) && !/^[^/]+\.(js|ts|css)$/.test(file))
       problems.push(`${file}: keep code in src/, media in assets/ and libraries in vendor/`)
     if (file.startsWith('vendor/') || !/\.(html|js|ts|css|svg)$/.test(file)) continue

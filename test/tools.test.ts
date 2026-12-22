@@ -70,10 +70,6 @@ test('forbidden code is found', () => {
   assert.match(check('\nnew RTCPeerConnection()'), /main.js:2/)
   assert.match(check('const a = "https://example.org"'), /external addresses/)
   assert.match(check('x'.repeat(3000)), /not readable/)
-  for (const name of ['src/a.mjs', 'src/a.jsx', 'assets/a.cts', 'src/a.JS', 'src/a.txt']) {
-    const loaded = loadSite(site({ [`games/local-a/${name}`]: 'new WebSocket("")' }))
-    assert.ok(gameProblems(loaded.games[0]!).some(problem => problem.startsWith(name)), name)
-  }
 })
 
 test('a packed game holds everything, and its policy comes before its markup', async () => {
@@ -100,4 +96,8 @@ test('games import only their own files, the SDK and the kit', async () => {
   await assert.rejects(packs(`import 'preact'`), /"preact" is not available/)
   await assert.rejects(packs(`import '../../../site.json'`), /not a file in the game folder/)
   await assert.rejects(packs(`import '/etc/hosts'`), /not available/)
+  for (const name of ['src/a.mjs', 'src/a.jsx', 'src/a.JS', 'assets/a.cts', 'assets/a']) {
+    const loaded = loadSite(site({ 'games/local-a/src/main.js': `import '../${name}'`, [`games/local-a/${name}`]: 'new WebSocket("")' }))
+    await assert.rejects(pack(loaded.games[0]!, loaded.skills), /is not a .js, .ts, .css or .json file/, name)
+  }
 })
