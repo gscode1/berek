@@ -38,11 +38,15 @@ async function device(browser: Browser, records: object[]): Promise<Page> {
   page.on('pageerror', error => assert.fail(error))
   await page.goto(url)
   await page.locator('.game').first().waitFor()
-  // Restoring a backup is the way a parent brings data in, too.
   await openParents(page)
+  await restore(page, records)
+  return page
+}
+
+/** Restoring a backup is the way a parent brings data in, too. */
+async function restore(page: Page, records: object[]) {
   await page.locator('#restore').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 1, records })) })
   await page.getByText('The backup is restored').waitFor()
-  return page
 }
 
 async function openParents(page: Page) {
@@ -121,13 +125,32 @@ try {
   assert.equal(await tablet.locator('.round').count(), 2)
   log('deleting a player while signed out leaves the account alone')
 
+  // Without a connection the deletion waits, also when the parent signs out in between.
+  const deleteOn = async (page: Page) => {
+    await page.getByRole('button', { name: 'Delete this player' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  }
+  await tablet.context().setOffline(true)
+  await deleteOn(tablet)
+  await tablet.getByRole('button', { name: 'Sign out' }).click()
+  await tablet.getByLabel('Email or account name').waitFor()
+  await tablet.context().setOffline(false)
+  await signIn(tablet)
+  assert.equal(await tablet.locator('.round').count(), 0)
+  await syncNow(phone)
+  assert.equal(await phone.locator('.round').count(), 0)
+  log('a deletion made while signed in reaches the account later')
+
+  await restore(phone, [player(ANNA, 'Anna'), round(1, ANNA, '6x7')])
+  await syncNow(phone)
+  await syncNow(tablet)
   await phone.getByRole('button', { name: 'Delete account' }).click()
   await phone.getByRole('button', { name: 'Delete', exact: true }).click()
   await phone.getByText('The account is deleted').waitFor()
-  assert.equal(await phone.locator('.round').count(), 2)
   await tablet.getByRole('button', { name: 'Sync now' }).click()
   await tablet.getByText('You are signed out').waitFor()
-  assert.equal(await tablet.locator('.round').count(), 2)
+  for (const page of [phone, tablet]) assert.equal(await page.locator('.round').count(), 1)
   log('a deleted account signs every device out, and the devices keep their data')
 } catch (error) {
   failure = error

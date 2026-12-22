@@ -38,7 +38,7 @@ export async function signIn(name: string, code: string): Promise<boolean> {
   device.set('token', data.token)
   device.set('account', name)
   device.set('since', '0')
-  await markAllUnsent()
+  await markAllUnsent(name)
   return true
 }
 
@@ -48,6 +48,7 @@ function forget() {
 
 /** Ends the session. The data stays on the device and in the account. */
 export async function signOut() {
+  await sync() // the account gets the last results and deletions
   await request('POST', 'logout').catch(() => {}) // offline: the session ends on its own after a year
   forget()
 }
@@ -64,7 +65,7 @@ async function exchange(): Promise<Outcome> {
   while (isSignedIn()) {
     const token = device.get('token')
     const unsent = await allUnsent()
-    const waiting = new Set(unsent.filter(({ deleted }) => !deleted).map(({ id }) => id))
+    const waiting = new Set(unsent.filter(({ deletedFrom }) => !deletedFrom).map(({ id }) => id))
     const records: DataRecord[] = []
     let size = 0
     let rest = false
@@ -79,7 +80,7 @@ async function exchange(): Promise<Outcome> {
       size += length
     }
     // Deletions go last, because joining two players first moves the rounds and then deletes one player.
-    const deleted = rest ? [] : unsent.filter(entry => entry.deleted).map(({ id }) => id)
+    const deleted = rest ? [] : unsent.filter(({ deletedFrom }) => deletedFrom).map(({ id }) => id)
     const { status, data } = await request('POST', 'sync', { since: Number(device.get('since') ?? 0), records, deleted })
     if (device.get('token') !== token) return 'signed-out' // signed out while waiting for the answer
     if (status === 401) {

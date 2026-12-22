@@ -424,7 +424,7 @@ Recommended, mostly learned from the prototype:
 - One request, `POST /sync`, sends the device's changes and returns what it has not seen yet, in pages. The server numbers every change of an account, and the device remembers the last number.
 - Only profiles are deleted, with their rounds and saves. A deletion always wins over an update, and later records of a deleted profile are discarded.
 - Because of that, on a site with sync a backup gets new ids for players the device does not have. Restoring it twice gives the same child twice, and a parent can join them.
-- A player deleted while signed out is deleted only from that device. Signing in brings it back.
+- A player deleted while signed out is deleted only from that device. Signing in brings it back. A deletion made while signed in reaches the account even if the session ends before it was sent.
 - One child may already have a profile on two devices. A parent can join them: rounds are combined and one save per game is chosen. A round that another device had not sent yet is lost.
 - Sync runs on the catalogue page: when it opens or becomes visible, when the connection returns, and after a parent changes something. The player page never talks to the server, because a game would inherit that permission.
 - There is no export on the server: a signed-in device holds everything, so its normal backup is the export.

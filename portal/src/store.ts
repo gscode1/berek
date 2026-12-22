@@ -4,7 +4,8 @@ import type { DataRecord } from './records.ts'
 /** What the sync server has not seen yet: a changed record, or a deleted profile. */
 export interface Unsent {
   id: string
-  deleted?: true
+  /** The account a deleted profile has to be deleted from. */
+  deletedFrom?: string
 }
 
 const wait = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
@@ -56,7 +57,9 @@ export const putPlayed = (record: DataRecord) => transaction('readwrite', async 
 })
 export const deleteProfile = (id: string) => transaction('readwrite', async (records, unsent) => {
   await removeProfile(id, records, unsent)
-  unsent.put({ id, deleted: true })
+  // While signed out, a player is deleted from this device only.
+  const account = device.get('token') && device.get('account')
+  if (account) unsent.put({ id, deletedFrom: account })
 })
 export const deleteEverything = () => transaction('readwrite', (records, unsent) => {
   records.clear()
@@ -64,12 +67,9 @@ export const deleteEverything = () => transaction('readwrite', (records, unsent)
 })
 
 export const allUnsent = () => transaction<Unsent[]>('readonly', (_, unsent) => wait(unsent.getAll()))
-/**
- * After signing in, the account has to get everything. Players deleted while signed out were deleted
- * from this device only, so the account keeps them and sends them back.
- */
-export const markAllUnsent = () => transaction('readwrite', async (records, unsent) => {
-  unsent.clear()
+/** After signing in, the account has to get everything, and also deletions it did not get before the last session ended. */
+export const markAllUnsent = (account: string) => transaction('readwrite', async (records, unsent) => {
+  for (const { id, deletedFrom } of await wait<Unsent[]>(unsent.getAll())) if (deletedFrom !== account) unsent.delete(id)
   for (const id of await wait(records.getAllKeys())) unsent.put({ id })
 })
 
