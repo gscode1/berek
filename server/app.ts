@@ -1,4 +1,5 @@
 // The HTTP interface of the sync server.
+import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -16,7 +17,8 @@ export interface Options {
 }
 
 const MAX_BODY = 6_000_000 // several saved games of 1 MB
-const MAIL_PER_HOUR = 200 // so that a public server cannot be used to flood strangers
+const MAX_RECORDS = 1000
+const NEW_ACCOUNT_MAILS_PER_HOUR = 200 // so that a public server cannot be used to flood strangers
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const ID = /^[0-9a-f-]{36}(:[a-z0-9-]{1,40})?$/
@@ -34,16 +36,22 @@ function isRecord(value: unknown): value is StoredRecord {
 function readChanges(value: unknown): (Changes & { since: number }) | null {
   if (!isObject(value) || !Number.isSafeInteger(value.since) || (value.since as number) < 0) return null
   const { since, records, deleted } = value
-  if (!Array.isArray(records) || !records.every(isRecord)) return null
-  if (!Array.isArray(deleted) || !deleted.every(id => typeof id === 'string' && UUID.test(id))) return null
+  if (!Array.isArray(records) || records.length > MAX_RECORDS || !records.every(isRecord)) return null
+  if (new Set(records.map(record => record.id)).size < records.length) return null
+  if (!Array.isArray(deleted) || deleted.length > MAX_RECORDS || !deleted.every(id => typeof id === 'string' && UUID.test(id))) return null
   return { since: since as number, records, deleted }
 }
 
 export function createApp(store: Store, { origin, openRegistration = false, sendCode }: Options = {}) {
   const app = new Hono()
-  let mails: number[] = []
+  let invitations: number[] = []
+  const mayInvite = () => {
+    if (!openRegistration) return false
+    invitations = invitations.filter(time => time > Date.now() - 3_600_000)
+    return invitations.length < NEW_ACCOUNT_MAILS_PER_HOUR && invitations.push(Date.now()) > 0
+  }
   app.use(bodyLimit({ maxSize: MAX_BODY }))
-  if (origin) app.use(cors({ origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'DELETE'] }))
+  if (origin) app.use(cors({ origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['POST', 'DELETE'] }))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
@@ -61,21 +69,20 @@ export function createApp(store: Store, { origin, openRegistration = false, send
   app.post('/code', async c => {
     const data = await body(c)
     const name = isObject(data) ? nameOf(data.name) : ''
-    mails = mails.filter(time => time > Date.now() - 3_600_000)
-    if (sendCode && /^[^\s@<>",;:]+@[^\s@<>",;:]+$/.test(name) && mails.length < MAIL_PER_HOUR && (openRegistration || store.hasAccount(name))) {
-      const code = store.createCode(name)
-      if (code) {
-        mails.push(Date.now())
-        // Not awaited, because the waiting time would tell that the account exists.
-        sendCode(name, code).catch(error => console.error('mail failed:', error.message))
-      }
+    const request = randomUUID()
+    if (sendCode && /^[^\s@<>",;:]+@[^\s@<>",;:]+$/.test(name) && (store.hasAccount(name) || mayInvite())) {
+      const code = store.createCode(name, request)
+      // Not awaited, because the waiting time would tell that the account exists.
+      if (code) sendCode(name, code).catch(error => console.error('mail failed:', error.message))
     }
-    return c.json({ mail: Boolean(sendCode) })
+    return c.json({ mail: Boolean(sendCode), request })
   })
 
   app.post('/login', async c => {
     const data = await body(c)
-    const token = isObject(data) && typeof data.code === 'string' ? store.logIn(nameOf(data.name), data.code.replace(/\s/g, '')) : null
+    if (!isObject(data) || typeof data.code !== 'string') return c.json({ error: 'code' }, 403)
+    const code = data.code.replace(/[\s-]/g, '').toUpperCase()
+    const token = store.logIn(nameOf(data.name), code, typeof data.request === 'string' ? data.request : '')
     return token ? c.json({ token }) : c.json({ error: 'code' }, 403)
   })
 
@@ -85,17 +92,12 @@ export function createApp(store: Store, { origin, openRegistration = false, send
   })
 
   app.post('/sync', async c => {
+    const changes = readChanges(await body(c))
+    // Checked after waiting for the body: the session can end in the meantime.
     const account = store.session(tokenOf(c))
     if (account === null) return c.json({ error: 'session' }, 401)
-    const changes = readChanges(await body(c))
     if (!changes) return c.json({ error: 'records' }, 400)
     return c.json(store.sync(account, changes.since, changes))
-  })
-
-  // The same format as a backup from the portal, so it can be restored there.
-  app.get('/export', c => {
-    const account = store.session(tokenOf(c))
-    return account === null ? c.json({ error: 'session' }, 401) : c.json({ format: 1, records: store.allRecords(account) })
   })
 
   app.delete('/account', c => {

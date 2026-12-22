@@ -16,7 +16,7 @@ const store = openStore(DATABASE)
 const [command, name] = process.argv.slice(2)
 if (command === 'code' && name) {
   const code = store.createCode(name.trim().toLowerCase())
-  console.log(code ? `${code} (works once, for 15 minutes)` : 'Too many codes for this name; wait an hour.')
+  console.log(`${code!.match(/.{4}/g)!.join('-')} (works once, for 15 minutes)`)
   store.close()
 } else if (command) {
   console.error('usage: node server/main.ts [code <name>]')

@@ -20,10 +20,12 @@ const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const CODE_LIFE = 15 * MINUTE
 const CODE_TRIES = 5
-const CODES_PER_HOUR = 5
+const MAILS_PER_HOUR = 10 // for one name
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // without I, O, 0 and 1
 const SESSION_LIFE = 365 * DAY // since it was last used
 const PAGE_BYTES = 4_000_000
 const PAGE_RECORDS = 500
+const ROW_BYTES = 200 // about what a row needs besides its data
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 
@@ -33,9 +35,9 @@ export function openStore(file: string, { quota = 100_000_000, clock = Date.now 
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA secure_delete = ON;
-    CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, seq INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, seq INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS codes (
-      name TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0
+      name TEXT NOT NULL, request TEXT, hash TEXT NOT NULL, created INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS sessions (
       hash TEXT PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, used INTEGER NOT NULL
@@ -59,7 +61,11 @@ export function openStore(file: string, { quota = 100_000_000, clock = Date.now 
     record: db.prepare('SELECT id, profile, kind, updated, data FROM records WHERE account = ? AND id = ?'),
     putRecord: db.prepare('INSERT OR REPLACE INTO records (account, id, profile, kind, updated, data, seq) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     recordsAfter: db.prepare('SELECT id, profile, kind, updated, data, seq FROM records WHERE account = ? AND seq > ? ORDER BY seq'),
-    size: db.prepare('SELECT coalesce(sum(length(CAST(data AS BLOB))), 0) AS bytes FROM records WHERE account = ?'),
+    size: db.prepare(`
+      SELECT (SELECT coalesce(sum(length(CAST(data AS BLOB)) + ${ROW_BYTES}), 0) FROM records WHERE account = :account)
+        + (SELECT count(*) * ${ROW_BYTES} FROM deleted WHERE account = :account) AS bytes`),
+    touch: db.prepare('UPDATE records SET seq = ? WHERE account = ? AND id = ?'),
+    hasProfile: db.prepare('SELECT 1 FROM records WHERE account = ? AND profile = ?'),
     isDeleted: db.prepare('SELECT 1 FROM deleted WHERE account = ? AND profile = ?'),
     deletedAfter: db.prepare('SELECT profile FROM deleted WHERE account = ? AND seq > ?'),
   }
@@ -83,29 +89,33 @@ export function openStore(file: string, { quota = 100_000_000, clock = Date.now 
     close: () => db.close(),
     hasAccount: (name: string) => accountId(name) !== undefined,
 
-    /** A new login code, or null when too many were made for this name. The code replaces older ones. */
-    createCode(name: string): string | null {
+    /**
+     * A new login code. A short one for mail belongs to the request that asked for it, so that nobody
+     * else can use up its tries. A long one for the command line works anywhere and cannot be guessed.
+     * Null when too many mails were asked for.
+     */
+    createCode(name: string, request?: string): string | null {
       const now = clock()
       db.prepare('DELETE FROM codes WHERE created < ?').run(now - 60 * MINUTE)
-      const recent = db.prepare('SELECT count(*) AS count FROM codes WHERE name = ?').get(name)!.count as number
-      if (recent >= CODES_PER_HOUR) return null
-      db.prepare('UPDATE codes SET used = 1 WHERE name = ?').run(name)
-      const code = String(randomInt(1e8)).padStart(8, '0')
-      db.prepare('INSERT INTO codes (name, hash, created) VALUES (?, ?, ?)').run(name, hash(`${name}:${code}`), now)
+      const mails = db.prepare('SELECT count(*) AS count FROM codes WHERE name = ? AND request IS NOT NULL').get(name)!.count as number
+      if (request && mails >= MAILS_PER_HOUR) return null
+      const code = request
+        ? String(randomInt(1e8)).padStart(8, '0')
+        : Array.from({ length: 12 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
+      db.prepare('INSERT INTO codes (name, request, hash, created) VALUES (?, ?, ?, ?)').run(name, request ?? null, hash(`${name}:${code}`), now)
       return code
     },
 
     /** Exchanges a login code for a session token. The first login creates the account. */
-    logIn(name: string, code: string): string | null {
+    logIn(name: string, code: string, request = ''): string | null {
       const now = clock()
-      const waiting = db.prepare('SELECT rowid, hash FROM codes WHERE name = ? AND used = 0 AND tries < ? AND created > ?')
-        .get(name, CODE_TRIES, now - CODE_LIFE)
-      if (!waiting) return null
-      if (waiting.hash !== hash(`${name}:${code}`)) {
-        db.prepare('UPDATE codes SET tries = tries + 1 WHERE rowid = ?').run(waiting.rowid as number)
+      const waiting = db.prepare('SELECT rowid, hash FROM codes WHERE name = ? AND (request = ? OR request IS NULL) AND tries < ? AND created > ?')
+        .all(name, request, CODE_TRIES, now - CODE_LIFE)
+      if (!waiting.some(row => row.hash === hash(`${name}:${code}`))) {
+        db.prepare('UPDATE codes SET tries = tries + 1 WHERE name = ? AND request = ?').run(name, request)
         return null
       }
-      db.prepare('DELETE FROM codes WHERE name = ?').run(name)
+      db.prepare('DELETE FROM codes WHERE name = ? AND hash = ?').run(name, hash(`${name}:${code}`))
       sql.addAccount.run(name)
       const token = randomBytes(32).toString('base64url')
       db.prepare('INSERT INTO sessions (hash, account, used) VALUES (?, ?, ?)').run(hash(token), accountId(name)!, now)
@@ -120,35 +130,42 @@ export function openStore(file: string, { quota = 100_000_000, clock = Date.now 
     },
     logOut: (token: string) => void db.prepare('DELETE FROM sessions WHERE hash = ?').run(hash(token)),
 
-    /** Stores the changes of one device, and returns what it has not seen since `since`. Null when the account is full. */
-    sync(account: number, since: number, changes: Changes): (Changes & { seq: number; more: boolean }) | null {
+    /** Stores the changes of one device, and returns what it has not seen since `since`. */
+    sync(account: number, since: number, changes: Changes): (Changes & { seq: number; more: boolean }) {
       return transaction(() => {
         const now = new Date(clock()).toISOString()
         const unchanged = new Set<string>() // the device already has these exactly as they are stored
-        const outdated: StoredRecord[] = []
+        const gone = new Set<string>() // deleted profiles the device still writes to
         const next = () => sql.nextSeq.get(account)!.seq as number
         for (const record of changes.records) {
-          if (sql.isDeleted.get(account, record.profile)) continue
+          if (sql.isDeleted.get(account, record.profile)) {
+            gone.add(record.profile)
+            continue
+          }
           // A device whose clock is ahead must not win forever.
           const early = Date.parse(record.updated) <= Date.parse(now)
           const updated = early ? record.updated : now
           const current = sql.record.get(account, record.id)
-          if (current && Date.parse(current.updated as string) >= Date.parse(updated)) {
-            outdated.push(toRecord(current))
+          const newer = current ? Date.parse(current.updated as string) - Date.parse(updated) : -1
+          if (newer >= 0) {
+            // The same time means the same record, as after signing in again. Otherwise the device has an
+            // older version, and a new number sends it the current one, in pages like everything else.
+            if (newer === 0 && early) unchanged.add(record.id)
+            else sql.touch.run(next(), account, record.id)
             continue
           }
           sql.putRecord.run(account, record.id, record.profile, record.kind, updated, JSON.stringify(record.data), next())
           if (early) unchanged.add(record.id)
         }
         for (const profile of changes.deleted) {
-          if (sql.isDeleted.get(account, profile)) continue
-          db.prepare('INSERT INTO deleted (account, profile, seq) VALUES (?, ?, ?)').run(account, profile, next())
+          if (!sql.hasProfile.get(account, profile)) continue // no other device can know it
+          db.prepare('INSERT OR REPLACE INTO deleted (account, profile, seq) VALUES (?, ?, ?)').run(account, profile, next())
           db.prepare('DELETE FROM records WHERE account = ? AND profile = ?').run(account, profile)
         }
-        if ((sql.size.get(account)!.bytes as number) > quota) throw new QuotaError()
+        if ((sql.size.get({ account })!.bytes as number) > quota) throw new QuotaError()
 
         // Deletions first and all at once: they are few, and applying one twice changes nothing.
-        const deleted = sql.deletedAfter.all(account, since).map(row => row.profile as string)
+        const deleted = [...new Set([...sql.deletedAfter.all(account, since).map(row => row.profile as string), ...gone])]
         const records: StoredRecord[] = []
         let seq = since
         let bytes = 0
@@ -164,12 +181,10 @@ export function openStore(file: string, { quota = 100_000_000, clock = Date.now 
           bytes += (row.data as string).length
         }
         if (!more) seq = db.prepare('SELECT seq FROM accounts WHERE id = ?').get(account)!.seq as number
-        const sent = new Set(records.map(record => record.id))
-        return { records: [...records, ...outdated.filter(record => !sent.has(record.id))], deleted, seq, more }
+        return { records, deleted, seq, more }
       })
     },
 
-    allRecords: (account: number) => sql.recordsAfter.all(account, 0).map(toRecord),
     /** Removes the account, its sessions and all its records. */
     deleteAccount: (account: number) => void db.prepare('DELETE FROM accounts WHERE id = ?').run(account),
   }

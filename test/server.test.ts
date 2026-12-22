@@ -25,23 +25,27 @@ function start(options: Options & { quota?: number } = {}) {
 test('a code works once, for its own name, and not for long', async () => {
   const { store, call, pass } = start()
   const code = store.createCode('parent')!
-  assert.match(code, /^\d{8}$/)
+  assert.match(code, /^[A-Z2-9]{12}$/)
   assert.equal((await call('POST', '/login', { name: 'other', code })).status, 403)
-  assert.equal((await call('POST', '/login', { name: ' Parent ', code: `${code.slice(0, 4)} ${code.slice(4)}` })).status, 200)
+  assert.equal((await call('POST', '/login', { name: ' Parent ', code: `${code.slice(0, 4)}-${code.slice(4).toLowerCase()}` })).status, 200)
   assert.equal((await call('POST', '/login', { name: 'parent', code })).status, 403)
   const late = store.createCode('parent')!
   pass(16 * 60_000)
   assert.equal((await call('POST', '/login', { name: 'parent', code: late })).status, 403)
 })
 
-test('codes cannot be guessed or requested without end', async () => {
-  const { store, call } = start()
-  const code = store.createCode('parent')!
-  const wrong = code === '00000000' ? '00000001' : '00000000'
-  for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/login', { name: 'parent', code: wrong })).status, 403)
-  assert.equal((await call('POST', '/login', { name: 'parent', code })).status, 403)
-  for (let i = 0; i < 4; i++) assert.ok(store.createCode('parent'))
-  assert.equal(store.createCode('parent'), null)
+test('a mailed code cannot be guessed, and strangers cannot use up its tries', async () => {
+  const sent: string[] = []
+  const { call } = start({ openRegistration: true, sendCode: async (_, code) => void sent.push(code) })
+  const name = 'a@example.org'
+  const [mine, theirs] = [(await call('POST', '/code', { name })).body.request, (await call('POST', '/code', { name })).body.request]
+  const wrong = sent.includes('00000000') ? '00000001' : '00000000'
+  for (let i = 0; i < 5; i++) await call('POST', '/login', { name, code: wrong, request: theirs })
+  assert.equal((await call('POST', '/login', { name, code: sent[1], request: theirs })).status, 403, 'no tries left')
+  assert.equal((await call('POST', '/login', { name, code: sent[0], request: theirs })).status, 403, 'the code of another request')
+  assert.equal((await call('POST', '/login', { name, code: sent[0], request: mine })).status, 200)
+  for (let i = 0; i < 20; i++) await call('POST', '/code', { name })
+  assert.ok(sent.length <= 11)
 })
 
 test('mail goes only to known accounts, and the answer does not tell', async () => {
@@ -49,7 +53,7 @@ test('mail goes only to known accounts, and the answer does not tell', async () 
   const { call, logIn } = start({ sendCode: async name => void sent.push(name) })
   await logIn('a@example.org')
   const replies = await Promise.all(['a@example.org', 'b@example.org', 'a@example.org, b@example.org'].map(name => call('POST', '/code', { name })))
-  assert.deepEqual(replies.map(reply => reply.body), Array(3).fill({ mail: true }))
+  assert.deepEqual(replies.map(reply => [reply.body.mail, typeof reply.body.request]), Array(3).fill([true, 'string']))
   assert.deepEqual(sent, ['a@example.org'])
 })
 
@@ -74,23 +78,24 @@ test('a clock that is ahead does not win forever', async () => {
 })
 
 test('a deleted profile stays deleted, with all its records', async () => {
-  const { logIn, sync, call } = start()
+  const { logIn, sync } = start()
   const token = await logIn()
   const { seq } = await sync(token, 0, [profile(1), round(1), round(2)])
   await sync(token, seq, [], [child])
   const late = await sync(token, seq, [profile(9), round(3)])
   assert.deepEqual([late.records, late.deleted], [[], [child]])
-  assert.deepEqual((await call('GET', '/export', undefined, token)).body, { format: 1, records: [] })
+  assert.deepEqual((await sync(token)).records, [])
+  assert.deepEqual((await sync(token, late.seq, [round(4)])).deleted, [child], 'a device that still writes to it is told again')
 })
 
 test('large accounts arrive in pages, and a full account changes nothing', async () => {
-  const { logIn, sync, call } = start({ quota: 20_000 })
+  const { logIn, sync, call } = start({ quota: 160_000 })
   const token = await logIn()
   await sync(token, 0, Array.from({ length: 700 }, (_, i) => round(i)))
   const one = await sync(token)
   const two = await sync(token, one.seq)
   assert.deepEqual([one.records.length, one.more, two.records.length, two.more], [500, true, 200, false])
-  const big = { ...round(9999), data: { text: 'x'.repeat(30_000) } }
+  const big = { ...round(9999), data: { text: 'x'.repeat(100_000) } }
   assert.equal((await call('POST', '/sync', { since: 0, records: [big], deleted: [] }, token)).status, 413)
   assert.equal((await sync(token, two.seq)).records.length, 0)
 })
@@ -102,22 +107,23 @@ test('accounts are separate, and wrong requests are refused', async () => {
   assert.deepEqual((await sync(two)).records, [])
   await sync(two, 0, [], [child])
   assert.equal((await sync(one)).records.length, 1)
-  for (const [method, path] of [['POST', '/sync'], ['GET', '/export'], ['DELETE', '/account']] as const)
-    assert.equal((await call(method, path, method === 'GET' ? undefined : {}, 'wrong')).status, 401)
-  for (const body of [null, {}, { since: -1, records: [], deleted: [] }, { since: 0, records: [{ ...profile(1), id: '../x' }], deleted: [] },
+  for (const [method, path] of [['POST', '/sync'], ['DELETE', '/account']] as const)
+    assert.equal((await call(method, path, {}, 'wrong')).status, 401)
+  for (const body of [null, {}, { since: -1, records: [], deleted: [] }, { since: 0, records: [{ ...profile(1), id: '../x' }], deleted: [] }, { since: 0, records: [profile(1), profile(2)], deleted: [] },
     { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] }])
     assert.equal((await call('POST', '/sync', body, one)).status, 400)
 })
 
 test('logging out and deleting an account end its sessions', async () => {
   const { logIn, sync, call, store, pass } = start()
+  const status = async (token: string) => (await call('POST', '/sync', { since: 0, records: [], deleted: [] }, token)).status
   const [one, two] = [await logIn(), await logIn()]
   await sync(one, 0, [profile(1)])
   await call('POST', '/logout', {}, one)
-  assert.equal((await call('GET', '/export', undefined, one)).status, 401)
+  assert.equal(await status(one), 401)
   pass(300 * 86_400_000)
-  assert.equal((await call('GET', '/export', undefined, two)).status, 200, 'use keeps a session alive')
+  assert.equal(await status(two), 200, 'use keeps a session alive')
   await call('DELETE', '/account', undefined, two)
-  assert.equal((await call('GET', '/export', undefined, two)).status, 401)
+  assert.equal(await status(two), 401)
   assert.equal(store.hasAccount('parent'), false)
 })
