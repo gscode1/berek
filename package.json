@@ -1,0 +1,31 @@
+{
+  "name": "berek",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node tools/dev.ts",
+    "build": "node tools/build.ts",
+    "validate": "node tools/validate.ts",
+    "typecheck": "tsc",
+    "test": "node --test 'test/*.test.ts'",
+    "browser": "node tools/browser.ts",
+    "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser"
+  },
+  "devDependencies": {
+    "@fontsource/baloo-2": "5.3.1",
+    "@fontsource/nunito": "5.3.1",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  }
+}
