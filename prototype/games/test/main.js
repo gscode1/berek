@@ -79,25 +79,53 @@ const phaser = () => new Promise((done, fail) => {
 // iOS stops the audio context when the screen locks, so every tap wakes it again.
 const wake = () => context && context.state !== 'running' ? context.resume() : undefined
 
-async function play() {
-  await wake()
-  const source = context.createBufferSource()
+async function playBuffer(on) {
+  const before = on.state
+  if (on.state !== 'running') await on.resume()
+  const source = on.createBufferSource()
   source.buffer = melody
-  source.connect(context.destination)
+  source.connect(on.destination)
   source.start()
+  // A context can claim to run while its clock stands still.
+  const clock = on.currentTime
+  await new Promise(done => setTimeout(done, 400))
+  return `${before} to ${on.state}, clock ${on.currentTime > clock ? 'moves' : 'STANDS STILL'}`
 }
 
-for (const situation of ['normal', 'silent switch or muted', 'after locking the iPad']) {
+const ways = {
+  'same context': () => playBuffer(context),
+  'new context': async () => {
+    await context.close().catch(() => {})
+    context = new (window.AudioContext ?? window.webkitAudioContext)()
+    return playBuffer(context)
+  },
+  'audio element': async () => {
+    const audio = new Audio(berek.asset('melody.wav'))
+    await audio.play()
+    return 'playing'
+  },
+}
+
+function soundRow(name, way) {
   const row = document.createElement('p')
-  row.append(`${situation}: `)
-  const button = (text, action) => {
-    const node = Object.assign(document.createElement('button'), { textContent: text, onclick: action })
-    row.append(node)
-  }
-  button('Play', () => play().catch(error => record(`sound, ${situation}`, `FAIL ${error.message}`)))
-  button('Heard it', () => record(`sound, ${situation}`, 'heard'))
-  button('Silence', () => record(`sound, ${situation}`, 'FAIL not heard'))
+  row.append(`${name}: `)
+  const button = (text, action) =>
+    row.append(Object.assign(document.createElement('button'), { textContent: text, onclick: action }))
+  button('Play', async () => {
+    try {
+      record(`log, ${name}`, `${await ways[way]()}, session ${navigator.audioSession?.type ?? 'unknown'}`)
+    } catch (error) {
+      record(`log, ${name}`, `FAIL ${error.name} ${error.message}`.slice(0, 200))
+    }
+  })
+  button('Heard it', () => record(`sound, ${name}`, 'heard'))
+  button('Silence', () => record(`sound, ${name}`, 'FAIL not heard'))
   $('sounds').append(row)
+}
+
+soundRow('normal', 'same context')
+for (const situation of ['muted', 'after locking']) {
+  for (const way of Object.keys(ways)) soundRow(`${situation}, ${way}`, way)
 }
 
 berek.connect().then(({ saved, source, loadMs }) => {

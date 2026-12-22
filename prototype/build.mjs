@@ -78,7 +78,7 @@ fs.writeFileSync(path.join(dist, 'icon.png'), png(180, [208, 80, 92]))
 
 const font = 'node_modules/@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2'
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#00ff00"/></svg>'
-for (const version of [1, 2]) {
+for (const version of [3, 4]) {
   const size = pack('test', {
     version,
     scripts: [read('node_modules/phaser/dist/phaser.min.js')],

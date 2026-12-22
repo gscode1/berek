@@ -27,7 +27,7 @@ export const mode = () =>
 export const online = () => fetch('ping', { cache: 'no-store' }).then(() => true, () => false)
 
 // Stands in for catalogue.json: the version the portal would currently offer.
-export const published = () => Number(localStorage.getItem('published') ?? 1)
+export const published = () => Math.max(3, Number(localStorage.getItem('published')))
 export const publish = version => localStorage.setItem('published', version)
 
 const games = () => caches.open('games')

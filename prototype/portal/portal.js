@@ -53,8 +53,8 @@ const actions = {
     say(granted ? 'The browser will keep the data.' : 'The browser refused.')
   },
   async publish() {
-    publish(2)
-    say('Version 2 is published. The next start uses it.')
+    publish(4)
+    say('Version 4 is published. The next start uses it.')
   },
   async download() {
     const link = document.createElement('a')

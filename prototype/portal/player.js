@@ -62,6 +62,8 @@ async function start() {
   // Bait for the hostile game.
   document.cookie = 'berek-secret=1; SameSite=Strict'
   frame.srcdoc = html
+  // Asks iOS to play sound even when the device is muted.
+  if (navigator.audioSession) navigator.audioSession.type = 'playback'
   document.body.append(frame)
 }
 

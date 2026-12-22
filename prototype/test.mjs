@@ -53,9 +53,15 @@ async function run(name, type, options, port) {
     await until(async () => (await page.locator('#message').textContent()).includes('saved'), 'save offline')
 
     const online = await play()
-    assert.equal(online.version, 1)
+    assert.equal(online.version, 3)
     log(`online: all checks passed (${online.results.start})`)
 
+    const names = await game().locator('#sounds p').count()
+    for (let i = 0; i < names; i++) await game().getByRole('button', { name: 'Play' }).nth(i).click()
+    await until(async () => Object.keys((await last()).results).filter(name => name.startsWith('log,')).length === names, 'every way of playing answers')
+    const logs = Object.entries((await last()).results).filter(([name]) => name.startsWith('log,'))
+    assert.deepEqual(logs.filter(([, value]) => /FAIL|STILL/.test(value)), [])
+    log('sound: every way of playing runs')
     await game().getByRole('button', { name: 'Heard it' }).first().click()
     await game().locator('#reload').click()
     await until(() => game()?.locator('#start').isVisible().catch(() => false), 'game returns after reload')
@@ -76,19 +82,19 @@ async function run(name, type, options, port) {
       return (await all()).some(record => record.data?.results instanceof Map)
     }), false, 'a Map must never be stored as results')
 
-    await page.evaluate(async () => (await import('./lib.js')).publish(2))
-    assert.equal(await game().locator('#version').textContent(), '1')
+    await page.evaluate(async () => (await import('./lib.js')).publish(4))
+    assert.equal(await game().locator('#version').textContent(), '3')
 
     portal.server.closeAllConnections()
     await new Promise(done => portal.server.close(done))
     const offline = await play()
     assert.equal(offline.network, 'offline')
-    assert.equal(offline.version, 1)
+    assert.equal(offline.version, 3)
     log(`offline: all checks passed (${offline.results.start})`)
 
     portal = await serve(port)
-    assert.equal((await play()).version, 2)
-    log('update: version 2 only on the next online start')
+    assert.equal((await play()).version, 4)
+    log('update: version 4 only on the next online start')
 
     portal.hits.length = 0
     other.hits.length = 0
