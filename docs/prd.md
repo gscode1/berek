@@ -2,13 +2,13 @@
 
 Berek is Polish for the playground game of tag. It is an open portal of educational games for children.
 
-Status, 2026-12-22: milestones 1-4 are implemented and pass the automated checks. Tests with children and on a real iPad are still open; section 12 lists them.
+Status, 2026-12-22: everything in versions 1.0, 1.1 and 2 is implemented and passes the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
 
 ## 1. Summary
 
 A free, open-source website with educational games for children. Parents see what their child knows and what is difficult. Later, anyone can contribute a game by pull request, or host their own copy with their own games.
 
-Version 1 has no accounts and no server-side data: progress and statistics stay on the device, and games work offline. Accounts with sync across devices come next. Live multiplayer stays possible.
+Progress and statistics stay on the device, and games work offline. A host can add the optional sync server, which gives parents accounts and the same data on every device. Live multiplayer stays possible.
 
 Our own public copy uses the same build as any self-hosted copy.
 
@@ -56,7 +56,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 ### Playing (1.0)
 
 - **R1.** A game starts without an account or any form.
-- **R2.** A device can have several child profiles, each a nickname and a picture. They never leave the device, except in a backup the parent exports.
+- **R2.** A device can have several child profiles, each a nickname and a picture. They never leave the device, except in a backup the parent exports or when a parent signs in to sync.
 - **R3.** A game can save its state at any time and continue from it.
 - **R4.** The portal and any game marked "Save for offline" work without a connection. Updates apply the next time a game is opened, never during play.
 - **R5.** The portal owns pause and exit, so they look the same in every game.
@@ -101,7 +101,7 @@ portal (static files)
    sync server (one container, SQLite)
 ```
 
-- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. Version 1.1 adds `agent-skills/` (`create-game`) and version 2 adds `server/`.
+- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. `agent-skills/` holds the `create-game` skill, and `server/` the optional sync server.
 - **Packer:** turns a game folder into one HTML page with its code and assets inside. The page is published inside a JSON file, never as `.html`, because opening it directly would run untrusted code as part of the portal.
 - **Catalogue:** the build writes `catalogue.json`, which lists each game's metadata, package path and version. The portal knows games only through this file. Two games or two skills with the same id fail the build.
 
@@ -406,8 +406,8 @@ Recommended, mostly learned from the prototype:
 
 ## 10. Privacy
 
-- Version 1 keeps children's data on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy.
-- Before accounts launch in version 2, we need a privacy policy and a GDPR check. Whoever runs a public copy is responsible for its users' data.
+- Without an account, children's data stays on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy.
+- Before accounts open to the public, we need a checked privacy policy and a GDPR check; `privacy.md` is a draft. Whoever runs a public copy is responsible for its users' data.
 
 ## 11. Keeping later versions possible
 
@@ -417,13 +417,18 @@ Recommended, mostly learned from the prototype:
 |---|---|
 | Identity | Account, one-time login code, device session |
 | Records | Stores and syncs the records from section 7 |
-| Export and deletion | All data of one account |
+| Deletion | Removes an account and all its data at once |
 
 - The server checks ownership, size and update time, but never interprets `data`. Statistics and reviews are calculated in the browser, so a new game needs no server change.
 - The latest update wins. The server limits update times that lie in the future, so a device with a wrong clock cannot win forever.
-- Sync adds deletion markers. A deletion always wins over an update, and records of a deleted profile are discarded.
-- One child may already have a profile on two devices. A parent can join them: rounds are combined and one save per game is chosen.
-- Email is optional. Without a mail server, the person running the site creates login codes from the command line.
+- One request, `POST /sync`, sends the device's changes and returns what it has not seen yet, in pages. The server numbers every change of an account, and the device remembers the last number.
+- Only profiles are deleted, with their rounds and saves. A deletion always wins over an update, and later records of a deleted profile are discarded.
+- Because of that, a backup restored while signed in gets new ids for players the device does not have.
+- One child may already have a profile on two devices. A parent can join them: rounds are combined and one save per game is chosen. A round that another device had not sent yet is lost.
+- Sync runs on the catalogue page, when it opens, when the connection returns and after changes. The player page never talks to the server, because a game would inherit that permission.
+- There is no export on the server: a signed-in device holds everything, so its normal backup is the export.
+- A mailed code has 8 digits, works for 15 minutes and only for the request that asked for it, with 5 tries. A session ends after a year without use.
+- Email is optional. Without a mail server, the person running the site creates login codes from the command line. New accounts by email are off unless the host allows them.
 - Playing without an account always remains possible.
 
 **Live multiplayer.** Three rules in version 1 keep it open:
@@ -443,9 +448,9 @@ Everything else waits for the first multiplayer game. It will need private room 
 | 2, needs recordings | Monkey game ported, offline and install, game kit extracted | A full round works offline on a tablet with recorded voices |
 | 3, needs playtest | Profile picker and first playtest | 2-3 children finish rounds of both games without help and want to play again. If not, the games are fixed or replaced before milestone 4 |
 | 4, needs a parent's test | Parent area and backup | A parent finds the three most difficult items within a minute, and a backup restores a deleted profile |
-| 5 | Family test, then public launch of 1.0 | 5-10 families have used it for at least 8 weeks, at least one of them on a real Android device, memory after 7 and 30 days is measured, and the main problems are fixed |
-| 6 | Version 1.1: `create-game` skill, documentation, own content folders, 1-2 more games | A person outside the project adds a game, and hosts a copy with a private game and skill, without help |
-| 7 | Version 2: accounts and sync server | A child starts on a computer and continues on a phone, on the public site and on a self-hosted copy. Two existing profiles of one child can be joined |
+| 5, needs families | Family test, then public launch of 1.0 | 5-10 families have used it for at least 8 weeks, at least one of them on a real Android device, memory after 7 and 30 days is measured, and the main problems are fixed |
+| 6, needs an outside author | Version 1.1: `create-game` skill, documentation, own content folders, 1-2 more games | A person outside the project adds a game, and hosts a copy with a private game and skill, without help |
+| 7, needs a real test | Version 2: accounts and sync server | A child starts on a computer and continues on a phone, on the public site and on a self-hosted copy. Two existing profiles of one child can be joined |
 
 The repository is public from the start. Outside games are invited with version 1.1.
 
@@ -473,6 +478,10 @@ Run on the iPad, in the browser and from the home screen. We have no Android dev
 ### Maths game
 
 Untimed, in HTML and SVG, and the child enters or builds the answer. It is deliberately unlike the monkey race, so that the two games test the format from both sides.
+
+### Lantern night
+
+Adding up to 20, for ages 5-7. The child picks one of four close numbers, and two frames of ten show the working on request and after a mistake. It needs almost no reading.
 
 ### Monkey game port
 

@@ -16,6 +16,7 @@
     "test": "node --test 'test/*.test.ts'",
     "test:portal": "node test/portal.ts",
     "test:sync": "node test/sync.ts",
+    "memory": "node tools/memory.ts",
     "server": "node server/main.ts",
     "browser": "node tools/browser.ts",
     "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser && npm run test:portal && npm run test:sync"
