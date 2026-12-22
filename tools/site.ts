@@ -3,9 +3,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Catalogue } from '../portal/src/types.ts'
 import { loadSite } from './content.ts'
+import type { Site } from './content.ts'
 import { hash, MAX_BYTES, pack } from './pack.ts'
 
 export interface Content {
+  site: Site
   catalogue: Catalogue
   /** Contents by address, for example "games/monkey-race.1a2b3c.json". */
   files: Map<string, Buffer>
@@ -42,7 +44,7 @@ export async function buildContent(settingsFile: string | undefined, { dev = fal
     games: games.filter(game => game !== undefined), skills: site.skills,
   }
   files.set('catalogue.json', Buffer.from(JSON.stringify(catalogue)))
-  return { catalogue, files, problems }
+  return { site, catalogue, files, problems }
 }
 
 export const manifest = (name: string) => Buffer.from(JSON.stringify({

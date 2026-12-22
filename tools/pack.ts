@@ -38,6 +38,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
   const files = listFiles(folder)
 
   const resolve = (from: string, address: string) => {
+    if (/^(https?:)?\/\//.test(address)) throw new Error(`${id}: "${address}" is an external address; put the file in assets/`)
     const file = path.resolve(from, address.replace(/[?#].*$/, ''))
     const name = path.relative(folder, file).split(path.sep).join('/')
     if (name.startsWith('..') || !files.includes(name)) throw new Error(`${id}: "${address}" is not a file in the game folder`)
@@ -60,14 +61,18 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     name: 'own-files',
     setup(build) {
       build.onResolve({ filter: /.*/ }, args => {
-        if (Object.hasOwn(LIBRARIES, args.path)) return { path: LIBRARIES[args.path] }
-        if (args.importer.startsWith(path.join(root, 'sdk')) || args.importer.startsWith(path.join(root, 'kit'))) return
-        if (args.path.startsWith('data:')) return { external: true }
-        if (!args.path.startsWith('.') && args.kind !== 'url-token' && args.kind !== 'entry-point')
-          return { errors: [{ text: `"${args.path}" is not available; import "sdk", "kit" or a relative path` }] }
-        const name = resolve(args.resolveDir, args.path)
-        if (args.kind === 'url-token') return { path: dataUrl(name), external: true }
-        return { path: path.join(folder, ending(name, '.js', '.ts', '.css', '.json')) }
+        try {
+          if (Object.hasOwn(LIBRARIES, args.path)) return { path: LIBRARIES[args.path] }
+          if (args.importer.startsWith(path.join(root, 'sdk')) || args.importer.startsWith(path.join(root, 'kit'))) return
+          if (args.path.startsWith('data:')) return { external: true }
+          if (!args.path.startsWith('.') && args.kind !== 'url-token' && args.kind !== 'entry-point')
+            return { errors: [{ text: `"${args.path}" is not available; import "sdk", "kit" or a relative path` }] }
+          const name = resolve(args.resolveDir, args.path)
+          if (args.kind === 'url-token') return { path: dataUrl(name), external: true }
+          return { path: path.join(folder, ending(name, '.js', '.ts', '.css', '.json')) }
+        } catch (error) {
+          return { errors: [{ text: (error as Error).message }] }
+        }
       })
     },
   }
@@ -75,6 +80,8 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     const result = await esbuild.build({
       stdin: { contents, loader, resolveDir: path.join(folder, path.dirname(from)), sourcefile: path.basename(from) },
       bundle: true, write: false, format: 'esm', charset: 'utf8', target: 'es2022', logLevel: 'silent', plugins: [ownFiles],
+    }).catch((failure: esbuild.BuildFailure) => {
+      throw new Error(failure.errors.map(({ text, location }) => `${id}: ${location ? `${location.file.replace(/^.*?:/, '')}:${location.line}: ` : ''}${text.replace(`${id}: `, '')}`).join('\n'))
     })
     return result.outputFiles[0]!.text
   }

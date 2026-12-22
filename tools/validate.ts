@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { listFiles, loadSite } from './content.ts'
+import { listFiles } from './content.ts'
 import type { Site } from './content.ts'
 import { buildContent } from './site.ts'
 
@@ -17,8 +17,8 @@ const FORBIDDEN: [pattern: RegExp, reason: string][] = [
   [/\b(window|self|globalThis)\.open\s*\(/, 'games must not open windows'],
   [/\b(parent|top|opener)\.postMessage\b/, 'only the SDK talks to the portal'],
   [/\beval\s*\(|\bnew\s+Function\s*\(/, 'code must not be built from text'],
-  [/\b(alert|confirm|prompt)\s*\(/, 'dialogs are blocked in the sandbox'],
-  [/\bhttps?:\/\/(?!www\.w3\.org\/)/, 'external addresses are not allowed; name sources in game.json'],
+  [/(?<![.\w$]|function )(alert|confirm|prompt)\s*\(/, 'dialogs are blocked in the sandbox'],
+  [/\bhttps?:\/\/(?!www\.w3\.org\/)/, 'external addresses are not allowed, even in comments; name sources in game.json'],
 ]
 const MAX_LINE = 2000
 
@@ -55,12 +55,12 @@ export function gameProblems({ folder }: Site['games'][number]): string[] {
 
 if (process.argv[1] === import.meta.filename) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { site: { type: 'string' } } })
-  const site = loadSite(values.site)
-  for (const id of positionals) if (!site.games.some(game => game.id === id)) site.problems.push(`there is no valid game "${id}"`)
-  const { problems } = await buildContent(values.site) // packs every game, so it finds missing files too
-  const all = [...new Set([...site.problems, ...problems])]
+  const { site, problems } = await buildContent(values.site) // packs every game, so it finds missing files too
+  const all = [...problems]
+  for (const id of positionals) if (!site.games.some(game => game.id === id)) all.push(`there is no valid game "${id}"`)
   for (const game of site.games)
-    if (!positionals.length || positionals.includes(game.id)) all.push(...gameProblems(game).map(problem => `games/${game.id}/${problem}`))
+    if (!positionals.length || positionals.includes(game.id))
+      all.push(...gameProblems(game).map(problem => `${path.relative(process.cwd(), game.folder)}/${problem}`))
   if (all.length) {
     console.error(all.map(problem => `✗ ${problem}`).join('\n'))
     process.exit(1)

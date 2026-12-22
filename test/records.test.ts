@@ -33,7 +33,8 @@ test('a backup is read whole or not at all', () => {
   assert.equal((readBackup(file([child, save(1), round])) as DataRecord[]).length, 3)
   assert.equal(readBackup('{'), 'damaged')
   assert.equal(readBackup(file([child, { ...round, data: 5 }])), 'damaged')
-  assert.equal(readBackup(file([round])), 'damaged', 'a round without its player')
+  assert.deepEqual(readBackup(file([round, child])), [round, child])
+  assert.deepEqual(readBackup(file([round])), [], 'a round without its player is left out')
   assert.equal(readBackup(file([], 2)), 'newer')
 })
 

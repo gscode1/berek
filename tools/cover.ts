@@ -1,20 +1,27 @@
-// Takes a cover picture of a game: npm run cover -- <game> [--tap "#go"] [--language en]
-// It opens the built site, taps the given elements in turn and saves 640x360 as cover.webp.
+// Takes a cover picture of a game: npm run cover -- <game> [--site my-site.json] [--tap "#go"] [--language en] [--wait 1500] [--style css]
+// It opens the game, taps the given elements in turn and saves 640x360 as cover.webp.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
-import { root } from './content.ts'
+import { loadSite, root } from './content.ts'
 import { serve } from './serve.ts'
 
 const { positionals: [game], values } = parseArgs({
   allowPositionals: true,
-  options: { tap: { type: 'string', multiple: true, default: [] }, language: { type: 'string', default: 'en' }, style: { type: 'string', default: '' }, wait: { type: 'string', default: '1500' } },
+  options: { site: { type: 'string' }, tap: { type: 'string', multiple: true, default: [] }, language: { type: 'string', default: 'en' }, style: { type: 'string', default: '' }, wait: { type: 'string', default: '1500' } },
 })
-const folder = path.join(root, 'games', game ?? '')
-if (!game || !fs.existsSync(folder)) throw new Error('name a folder in games/')
+const folder = loadSite(values.site).folders.map(folder => path.join(folder, 'games', game ?? '')).find(folder => game && fs.existsSync(folder))
+if (!folder) throw new Error('name a game of this site')
+const file = path.join(folder, 'cover.webp')
+// A game without a cover cannot be built, so the first picture replaces a borrowed one.
+if (!fs.existsSync(file)) fs.copyFileSync(path.join(root, 'games/times-table-bridge/cover.webp'), file)
 
-const site = await serve(path.join(root, 'dist'))
+const built = fs.mkdtempSync(path.join(os.tmpdir(), 'berek-cover-'))
+execFileSync('node', [path.join(root, 'tools/build.ts'), ...(values.site ? ['--site', values.site] : []), '--out', built], { stdio: ['ignore', 'ignore', 'inherit'] })
+const site = await serve(built)
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 2, locale: values.language, serviceWorkers: 'block' })
 await page.goto(`${site.url}player.html?game=${game}`)
@@ -35,7 +42,8 @@ const cover = await page.evaluate(async data => {
   context.drawImage(image, 0, 0, 640, 360)
   return canvas.toDataURL('image/webp', 0.88).split(',')[1]!
 }, picture)
-fs.writeFileSync(path.join(folder, 'cover.webp'), Buffer.from(cover, 'base64'))
+fs.writeFileSync(file, Buffer.from(cover, 'base64'))
 await browser.close()
 await site.close()
-console.log(`games/${game}/cover.webp`)
+fs.rmSync(built, { recursive: true })
+console.log(path.relative(process.cwd(), file))

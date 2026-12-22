@@ -16,6 +16,8 @@ export interface Site {
   skills: Record<string, Skill>
   /** Everything wrong with the content, as "where: what". */
   problems: string[]
+  /** The content folders, as absolute paths. */
+  folders: string[]
 }
 
 export const listFiles = (folder: string): string[] =>
@@ -100,7 +102,7 @@ export function loadSite(settingsFile = path.join(root, 'site.json')): Site {
   const problems: string[] = []
   const settings = readJson(settingsFile, problems)
   const base = path.dirname(path.resolve(settingsFile))
-  const site: Site = { name: String(settings.name ?? 'Berek'), languages: PORTAL_LANGUAGES, games: [], skills: {}, problems }
+  const site: Site = { name: String(settings.name ?? 'Berek'), languages: PORTAL_LANGUAGES, games: [], skills: {}, problems, folders: [] }
 
   for (const key of unknownKeys(settings, ['name', 'languages', 'content', 'sync'])) problems.push(`${settingsFile}: unknown field "${key}"`)
   if (settings.languages !== undefined) {
@@ -119,7 +121,7 @@ export function loadSite(settingsFile = path.join(root, 'site.json')): Site {
     problems.push(`${settingsFile}: "content" must list folders`)
     return site
   }
-  const folders = content.map(folder => path.resolve(base, folder))
+  const folders = (site.folders = content.map(folder => path.resolve(base, folder)))
   // Private ids need a prefix, so that a later game of ours can never clash with them.
   const checkPrefix = (folder: string, id: string, where: string) => {
     if (folder !== root && !id.startsWith('local-')) problems.push(`${where}: the id of private content must start with "local-"`)
@@ -152,13 +154,14 @@ export function loadSite(settingsFile = path.join(root, 'site.json')): Site {
       if (!/^[a-z0-9-]{1,40}$/.test(id)) report('the folder name may use only lowercase letters, digits and hyphens, at most 40')
       checkPrefix(folder, id, where)
       const files = listFiles(game)
-      for (const file of ['game.json', 'index.html', 'cover.webp']) if (!files.includes(file)) report(`${file} is missing`)
-      if (!files.includes('game.json')) continue
+      const missing = ['game.json', 'index.html', 'cover.webp'].filter(file => !files.includes(file))
+      for (const file of missing) report(`${file} is missing${file === 'cover.webp' ? '; make one with "npm run cover"' : ''}`)
+      if (missing.includes('game.json')) continue
       const data = readJson(path.join(game, 'game.json'), problems)
       const before = problems.length
       checkInfo(data, files, site.skills, report)
       if (site.games.some(other => other.id === id)) report(`another folder already has a game "${id}"`)
-      if (problems.length === before) site.games.push({ id, folder: game, info: data as unknown as GameInfo })
+      if (problems.length === before && !missing.length) site.games.push({ id, folder: game, info: data as unknown as GameInfo })
     }
   }
   return site

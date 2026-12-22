@@ -25,7 +25,7 @@ async function open(browser: Browser, game: string, size: keyof typeof SIZES): P
   const [width, height] = SIZES[size]
   const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' })
   page.on('pageerror', error => problems.push(error.message))
-  page.on('console', message => message.type() === 'error' && problems.push(message.text()))
+  page.on('console', message => (message.type() === 'error' || message.text().startsWith('Berek SDK:')) && problems.push(message.text()))
   page.on('request', request => {
     if (!/^(data|blob|about):/.test(request.url()) && !request.url().startsWith(site.url)) problems.push(`asked for ${request.url()}`)
   })

@@ -12,6 +12,7 @@ import { serve } from '../tools/serve.ts'
 const GAME = 'times-table-bridge'
 
 async function answer(game: FrameLocator, right: boolean) {
+  await game.locator('#keys').waitFor()
   const [a, b] = (await game.locator('#task').textContent())!.split(' × ').map(Number) as [number, number]
   for (const digit of String(right ? a * b : a * b + 1)) await game.locator('#keys button', { hasText: new RegExp(`^${digit}$`) }).click()
   await game.locator('#keys .ok').click()
