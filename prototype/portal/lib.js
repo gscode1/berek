@@ -65,3 +65,21 @@ export async function loadGame(id, version) {
     return { html: await (await cache.match(gameUrl(id, saved))).text(), source: 'older offline copy' }
   }
 }
+
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const GAMES = ['test', 'hostile']
+
+// Results come from an untrusted game and are shown to the parent: only short texts.
+export const validResults = results => isObject(results) && Object.keys(results).length <= 50 &&
+  Object.entries(results).every(([name, value]) => name.length <= 100 && typeof value === 'string' && value.length <= 300)
+
+// Checks records from a backup, which may be damaged or made by someone else.
+export function validRecord(record) {
+  if (!isObject(record) || typeof record.id !== 'string') return false
+  const { id, data } = record
+  if (id === 'created') return typeof data === 'string'
+  if (id.startsWith('persist:')) return typeof data === 'boolean'
+  if (id.startsWith('save:')) return GAMES.includes(id.slice(5)) && data !== undefined
+  return id.startsWith('run:') && isObject(data) && GAMES.includes(data.game) && Number.isInteger(data.version) &&
+    typeof data.mode === 'string' && typeof data.network === 'string' && validResults(data.results)
+}

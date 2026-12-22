@@ -1,12 +1,22 @@
-import { get, loadGame, mode, online, published, put } from './lib.js'
+import { GAMES, get, loadGame, mode, online, published, put, validResults } from './lib.js'
 
-const GAMES = ['test', 'hostile']
 const MAX_SAVE = 1_000_000
 const game = new URLSearchParams(location.search).get('game')
 const message = document.getElementById('message')
 const run = `run:${new Date().toISOString()}`
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// Messages can carry types such as Map or Blob that JSON turns into {}. Keeping only what was
+// measured stops them from slipping past the size limit.
+function asJson(value, limit) {
+  try {
+    const json = JSON.stringify(value)
+    return json?.length <= limit ? JSON.parse(json) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 async function start() {
   if (!GAMES.includes(game)) throw new Error('unknown game')
@@ -26,12 +36,13 @@ async function start() {
       message.hidden = true
     },
     async save({ data }) {
-      if (JSON.stringify(data).length > MAX_SAVE) return
-      await put({ id: `save:${game}`, data })
+      const clean = asJson(data, MAX_SAVE)
+      if (clean !== undefined) await put({ id: `save:${game}`, data: clean })
     },
     async report({ results, version }) {
-      if (!isObject(results) || JSON.stringify(results).length > 10_000) return
-      await put({ id: run, data: { game, version: Number(version) || 1, mode: mode(), network, results } })
+      if (!validResults(results)) return
+      const data = { game, version: Number.isInteger(version) ? version : 1, mode: mode(), network, results }
+      await put({ id: run, data })
     },
   }
 

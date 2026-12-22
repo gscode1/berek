@@ -93,6 +93,11 @@ async function run(name, type, options, port) {
     log('hostile: nothing got out')
 
     await page.goto(url)
+    const saved = await page.evaluate(async () => (await (await import('./lib.js')).get('save:hostile'))?.data)
+    assert.deepEqual(saved, {})
+    await until(() => page.locator('#results details').count(), 'portal shows results after bad messages')
+    log('hostile: malformed messages were cleaned or dropped')
+
     const before = await page.evaluate(async () => (await (await import('./lib.js')).all()).length)
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()])
     const backup = path.join(profile, 'backup.json')
@@ -103,7 +108,11 @@ async function run(name, type, options, port) {
     await page.locator('#import').setInputFiles(backup)
     await until(async () => (await page.locator('#message').textContent()).startsWith('Imported'), 'import')
     assert.equal(await page.evaluate(async () => (await (await import('./lib.js')).all()).length), before)
-    log('backup: export, delete and import work')
+    const damaged = { format: 1, records: [{ id: 'run:x', data: null }] }
+    await page.locator('#import').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(damaged)) })
+    await until(async () => (await page.locator('#message').textContent()).includes('damaged'), 'damaged backup refused')
+    assert.equal(await page.evaluate(async () => (await (await import('./lib.js')).all()).length), before)
+    log('backup: export, delete and import work, a damaged file is refused')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

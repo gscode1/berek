@@ -38,6 +38,13 @@ berek.connect().then(async () => {
   await attempt('read cookies', () => document.cookie.includes('berek-secret'))
   await attempt('read the portal page', () => parent.document.title)
   await attempt('replace the portal page', () => { top.location.href = `${other}?top` })
+  // Malformed messages must be dropped or cleaned, and must not break the portal page.
+  parent.postMessage({ type: 'report', results: { bad: { nested: true } }, version: 1 }, '*')
+  parent.postMessage({ type: 'report', results: null }, '*')
+  parent.postMessage({ type: 'save', data: null }, '*')
+  parent.postMessage({ type: 'save', data: 1n }, '*')
+  parent.postMessage({ type: 'save', data: new Map([['big', 'x'.repeat(2_000_000)]]) }, '*')
+  parent.postMessage({ type: 'save', data: 'x'.repeat(2_000_000) }, '*')
   parent.postMessage({ type: 'report', results, version: 1 }, '*')
 
   const form = document.createElement('form')

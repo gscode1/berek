@@ -1,4 +1,4 @@
-import { all, clear, get, mode, online, publish, published, put, savedVersion, saveOffline } from './lib.js'
+import { all, clear, get, mode, online, publish, published, put, savedVersion, saveOffline, validRecord } from './lib.js'
 
 const $ = id => document.getElementById(id)
 const say = text => { $('message').textContent = text }
@@ -22,7 +22,7 @@ async function show() {
     'Game saved offline': await savedVersion('test').then(version => version ? `version ${version}` : 'no'),
     'Published version': published(),
     'Data first created': records.find(record => record.id === 'created').data,
-    'Game starts saved': save?.data.starts ?? 0,
+    'Game starts saved': Number(save?.data?.starts) || 0,
     'Data protected': await navigator.storage?.persisted?.() ? 'yes' : 'no',
   }
   $('status').replaceChildren()
@@ -97,8 +97,9 @@ for (const [id, action] of Object.entries(actions)) {
 $('import').onchange = async event => {
   try {
     const data = JSON.parse(await event.target.files[0].text())
-    if (data.format !== 1 || !Array.isArray(data.records)) throw new Error('not a Berek backup')
-    for (const record of data.records) await put(record)
+    if (data?.format !== 1 || !Array.isArray(data.records)) throw new Error('not a Berek backup')
+    if (!data.records.every(validRecord)) throw new Error('the backup is damaged')
+    for (const { id, data: content } of data.records) await put({ id, data: content })
     say(`Imported ${data.records.length} records.`)
   } catch (error) {
     say(`Failed: ${error.message}`)
