@@ -1,34 +1,87 @@
 // All data on this device: records in IndexedDB, small choices in localStorage.
 import type { DataRecord } from './records.ts'
 
-const database = new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open('berek', 1)
-  request.onupgradeneeded = () => request.result.createObjectStore('records', { keyPath: 'id' }).createIndex('profile', 'profile')
+/** What the sync server has not seen yet: a changed record, or a deleted profile. */
+export interface Unsent {
+  id: string
+  deleted?: true
+}
+
+const wait = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   request.onsuccess = () => resolve(request.result)
   request.onerror = () => reject(request.error)
 })
 
-async function transaction<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  const running = (await database).transaction('records', mode)
-  return new Promise((resolve, reject) => {
-    const request = action(running.objectStore('records'))
-    // Waits for the whole transaction, so data is really stored when the promise resolves.
-    running.oncomplete = () => resolve(request?.result as T)
+const opening = indexedDB.open('berek', 2)
+opening.onupgradeneeded = ({ oldVersion }) => {
+  if (oldVersion < 1) opening.result.createObjectStore('records', { keyPath: 'id' }).createIndex('profile', 'profile')
+  opening.result.createObjectStore('unsent', { keyPath: 'id' })
+}
+const database = wait(opening)
+
+async function transaction<T>(mode: IDBTransactionMode, action: (records: IDBObjectStore, unsent: IDBObjectStore) => T | Promise<T>): Promise<T> {
+  const running = (await database).transaction(['records', 'unsent'], mode)
+  // Waits for the whole transaction, so data is really stored when the promise resolves.
+  const done = new Promise<void>((resolve, reject) => {
+    running.oncomplete = () => resolve()
     running.onabort = running.onerror = () => reject(running.error)
   })
+  const [result] = await Promise.all([action(running.objectStore('records'), running.objectStore('unsent')), done])
+  return result
 }
 
-export const getRecord = (id: string) => transaction<DataRecord | undefined>('readonly', store => store.get(id))
-export const allRecords = () => transaction<DataRecord[]>('readonly', store => store.getAll())
-export const recordsOf = (profile: string) => transaction<DataRecord[]>('readonly', store => store.index('profile').getAll(profile))
-export const putRecords = (records: DataRecord[]) => transaction('readwrite', store => records.forEach(record => store.put(record)))
-export const deleteRecords = (ids: string[]) => transaction('readwrite', store => ids.forEach(id => store.delete(id)))
-export const deleteEverything = () => transaction('readwrite', store => store.clear())
+async function removeProfile(profile: string, records: IDBObjectStore, unsent: IDBObjectStore) {
+  for (const key of await wait(records.index('profile').getAllKeys(profile))) {
+    records.delete(key)
+    unsent.delete(key)
+  }
+}
 
+export const allRecords = () => transaction<DataRecord[]>('readonly', records => wait(records.getAll()))
+export const recordsOf = (profile: string) => transaction<DataRecord[]>('readonly', records => wait(records.index('profile').getAll(profile)))
+export const putRecords = (list: DataRecord[]) => transaction('readwrite', (records, unsent) => {
+  for (const record of list) {
+    records.put(record)
+    unsent.put({ id: record.id })
+  }
+})
+export const deleteProfile = (id: string) => transaction('readwrite', async (records, unsent) => {
+  await removeProfile(id, records, unsent)
+  unsent.put({ id, deleted: true })
+})
+export const deleteEverything = () => transaction('readwrite', (records, unsent) => {
+  records.clear()
+  unsent.clear()
+})
+
+export const allUnsent = () => transaction<Unsent[]>('readonly', (_, unsent) => wait(unsent.getAll()))
+/** After signing in, the account has to get everything. */
+export const markAllUnsent = () => transaction('readwrite', async (records, unsent) => {
+  for (const id of await wait(records.getAllKeys())) unsent.put({ id })
+})
+
+/** Stores the answer of the sync server. Changes made here since the request was sent are kept. */
+export const applySync = (sent: { records: DataRecord[]; deleted: string[] }, received: { records: DataRecord[]; deleted: string[] }) =>
+  transaction('readwrite', async (records, unsent) => {
+    for (const { id, updated } of sent.records) {
+      const current = await wait<DataRecord | undefined>(records.get(id))
+      if (current?.updated === updated) unsent.delete(id)
+    }
+    for (const id of sent.deleted) unsent.delete(id)
+    for (const profile of received.deleted) await removeProfile(profile, records, unsent)
+    for (const record of received.records) {
+      const changedHere = await wait(unsent.get(record.id))
+      const current = changedHere && (await wait<DataRecord | undefined>(records.get(record.id)))
+      if (!current || Date.parse(current.updated) < Date.parse(record.updated)) records.put(record)
+    }
+  })
+
+type Choice = 'profile' | 'language' | 'install-hint' | 'account' | 'token' | 'since'
 /** Choices that belong to the device and are not part of a backup. */
 export const device = {
-  get: (name: 'profile' | 'language' | 'install-hint') => localStorage.getItem(`berek-${name}`),
-  set: (name: 'profile' | 'language' | 'install-hint', value: string) => localStorage.setItem(`berek-${name}`, value),
+  get: (name: Choice) => localStorage.getItem(`berek-${name}`),
+  set: (name: Choice, value: string) => localStorage.setItem(`berek-${name}`, value),
+  remove: (name: Choice) => localStorage.removeItem(`berek-${name}`),
 }
 
 export const now = () => new Date().toISOString()

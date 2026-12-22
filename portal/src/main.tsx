@@ -7,6 +7,8 @@ import './portal.css'
 import { profilesIn } from './profiles.ts'
 import type { DataRecord } from './records.ts'
 import { allRecords } from './store.ts'
+import { isSignedIn, sync, useServer } from './sync.ts'
+import type { Outcome } from './sync.ts'
 import { language, t } from './text.ts'
 import type { Catalogue } from './types.ts'
 
@@ -18,10 +20,21 @@ function App() {
   const [records, setRecords] = useState<DataRecord[]>()
   const [failed, setFailed] = useState(false)
 
-  const reload = async () => setRecords(await allRecords())
+  const [outcome, setOutcome] = useState<Outcome>()
+  // Shows what is on the device at once, and again when the sync server has answered.
+  const reload = async () => {
+    setRecords(await allRecords())
+    if (!isSignedIn()) return
+    setOutcome(await sync())
+    setRecords(await allRecords())
+  }
   const load = () => {
     setFailed(false)
-    Promise.all([loadCatalogue().then(setCatalogue), reload()]).catch(error => {
+    loadCatalogue().then(found => {
+      if (found.sync) useServer(found.sync)
+      setCatalogue(found)
+      return reload()
+    }).catch(error => {
       console.error(error)
       setFailed(true)
     })
@@ -33,6 +46,7 @@ function App() {
     addEventListener('hashchange', follow)
     // Coming back from a game can restore this page from memory with old results.
     addEventListener('pageshow', event => event.persisted && load())
+    document.addEventListener('visibilitychange', () => !document.hidden && isSignedIn() && void reload())
   }, [])
   useEffect(() => {
     if (catalogue) document.title = catalogue.name
@@ -40,7 +54,7 @@ function App() {
 
   if (failed) return <main class="notice"><p>{t.failed}</p><button class="main" onClick={load}>{t.tryAgain}</button></main>
   if (!catalogue || !records) return <main class="notice"><p>{t.loading}</p></main>
-  const props = { catalogue, records, profiles: profilesIn(records), reload }
+  const props = { catalogue, records, profiles: profilesIn(records), outcome, reload }
   return page === '#parents' ? <ParentArea {...props} /> : <CataloguePage {...props} />
 }
 
@@ -48,6 +62,8 @@ export interface PageProps {
   catalogue: Catalogue
   records: DataRecord[]
   profiles: ReturnType<typeof profilesIn>
+  /** How the last sync ended, if this device is signed in. */
+  outcome?: Outcome
   reload(): Promise<void>
 }
 

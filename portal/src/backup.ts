@@ -31,7 +31,7 @@ export interface Merge {
   /** New or newer records, to be stored. */
   changed: DataRecord[]
   /** Saved games that differ. A parent chooses, because a newer time does not mean more progress. */
-  conflicts: { device: SaveRecord; backup: SaveRecord }[]
+  conflicts: { device: SaveRecord; other: SaveRecord }[]
 }
 
 export function mergeBackup(device: DataRecord[], backup: DataRecord[]): Merge {
@@ -40,8 +40,28 @@ export function mergeBackup(device: DataRecord[], backup: DataRecord[]): Merge {
   for (const record of backup) {
     const current = here.get(record.id)
     if (current?.kind === 'save' && record.kind === 'save') {
-      if (JSON.stringify(current.data.state) !== JSON.stringify(record.data.state)) result.conflicts.push({ device: current, backup: record })
+      if (JSON.stringify(current.data.state) !== JSON.stringify(record.data.state)) result.conflicts.push({ device: current, other: record })
     } else if (!current || Date.parse(record.updated) > Date.parse(current.updated)) result.changed.push(record)
   }
   return result
+}
+
+/** Gives a new id to each player who is not on this device, and to everything that belongs to them. */
+export function renewIds(backup: DataRecord[], device: DataRecord[]): DataRecord[] {
+  const here = new Set(device.map(record => record.profile))
+  const ids = new Map(backup.filter(record => record.kind === 'profile' && !here.has(record.id)).map(record => [record.id, crypto.randomUUID()]))
+  return backup.map(record => {
+    const profile = ids.get(record.profile)
+    if (!profile) return record
+    if (record.kind === 'profile') return { ...record, id: profile, profile }
+    return { ...record, profile, id: record.kind === 'save' ? `${profile}:${record.data.game}` : crypto.randomUUID() } as DataRecord
+  })
+}
+
+/** Moves the rounds and saved games of one player to another. The caller then deletes the first one. */
+export function joinProfiles(records: DataRecord[], from: string, to: string): Merge {
+  const updated = new Date().toISOString()
+  const moved = records.filter(record => record.profile === from && record.kind !== 'profile').map(record =>
+    ({ ...record, profile: to, updated, ...(record.kind === 'save' && { id: `${to}:${record.data.game}` }) }) as DataRecord)
+  return mergeBackup(records.filter(record => record.kind === 'save' && record.profile === to), moved)
 }

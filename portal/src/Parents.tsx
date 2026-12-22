@@ -1,13 +1,15 @@
 import { useState } from 'preact/hooks'
-import { createBackup, mergeBackup, readBackup } from './backup.ts'
+import { Account } from './Account.tsx'
+import { createBackup, joinProfiles, mergeBackup, readBackup, renewIds } from './backup.ts'
 import type { Merge } from './backup.ts'
-import { Dialog } from './Dialog.tsx'
+import { Confirm, Dialog } from './Dialog.tsx'
 import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { skillProgress } from './progress.ts'
 import type { ItemProgress } from './progress.ts'
-import type { RoundRecord } from './records.ts'
-import { deleteEverything, deleteRecords, device, now, putRecords } from './store.ts'
+import type { ProfileRecord, RoundRecord } from './records.ts'
+import { deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
+import { isSignedIn, signOut } from './sync.ts'
 import { language, languageName, localized, t } from './text.ts'
 import type { Catalogue, Skill } from './types.ts'
 
@@ -46,10 +48,11 @@ function AdultCheck({ onPass }: { onPass(): void }) {
   )
 }
 
-function Overview({ catalogue, records, profiles, reload }: PageProps) {
+function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) {
   const [chosen, setChosen] = useState(device.get('profile'))
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [joining, setJoining] = useState(false)
   const profile = profiles.find(({ id }) => id === chosen) ?? profiles[0]
   const rounds = records.filter(record => record.kind === 'round' && record.profile === profile?.id) as RoundRecord[]
   const name = profile?.data.nickname || t.player
@@ -70,11 +73,13 @@ function Overview({ catalogue, records, profiles, reload }: PageProps) {
           <h2>{profile.data.picture} {name}</h2>
           <div class="row">
             <button onClick={() => setEditing(true)}>{t.editPlayer}</button>
+            {profiles.length > 1 && <button onClick={() => setJoining(true)}>{t.joinPlayers}</button>}
             <button class="danger" onClick={() => setDeleting(true)}>{t.deletePlayer}</button>
           </div>
         </>
       )}
       <DeviceData records={records} reload={reload} />
+      {catalogue.sync && <Account outcome={outcome} reload={reload} />}
       <h2>{t.language}</h2>
       <div class="row">
         {catalogue.languages.map(code => (
@@ -83,9 +88,10 @@ function Overview({ catalogue, records, profiles, reload }: PageProps) {
       </div>
       <Licenses catalogue={catalogue} />
       {editing && <PlayerEditor profile={profile} onClose={() => setEditing(false)} onSaved={async () => { await reload(); setEditing(false) }} />}
+      {joining && <Join profile={profile!} profiles={profiles} records={records} onClose={() => setJoining(false)} reload={reload} />}
       {deleting && (
-        <Confirm text={t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
-          await deleteRecords(records.filter(record => record.profile === profile!.id).map(record => record.id))
+        <Confirm text={isSignedIn() ? t.deletePlayerEverywhere(name) : t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
+          await deleteProfile(profile!.id)
           await reload()
         }} />
       )}
@@ -241,7 +247,8 @@ function DeviceData({ records, reload }: { records: PageProps['records']; reload
     const backup = readBackup(await file.text())
     if (backup === 'damaged') return setMessage(t.importDamaged)
     if (backup === 'newer') return setMessage(t.importNewer)
-    const result = mergeBackup(records, backup)
+    // The account remembers deleted players, so a restored one has to come back as a new player.
+    const result = mergeBackup(records, isSignedIn() ? renewIds(backup, records) : backup)
     if (result.conflicts.length) setMerge(result)
     else await finish(result)
   }
@@ -266,19 +273,50 @@ function DeviceData({ records, reload }: { records: PageProps['records']; reload
         {message && <p role="status">{message}</p>}
         <details><summary>{t.installTitle}</summary><p>{t.installSteps}</p></details>
       </div>
-      {merge && <ChooseSaves merge={merge} onClose={() => setMerge(undefined)} onDone={finish} />}
-      {deleting && <Confirm text={t.deleteAllSure} onClose={() => setDeleting(false)} onConfirm={async () => { await deleteEverything(); await reload() }} />}
+      {merge && <ChooseSaves merge={merge} text={t.whichSave} names={[t.keepDevice, t.keepBackup]} onClose={() => setMerge(undefined)} onDone={finish} />}
+      {deleting && <Confirm text={isSignedIn() ? t.deleteAllHere : t.deleteAllSure} onClose={() => setDeleting(false)} onConfirm={async () => { await signOut(); await deleteEverything(); await reload() }} />}
     </>
   )
 }
 
+/** One child who has a player on two devices: moves everything from another player to this one. */
+function Join({ profile, profiles, records, onClose, reload }: {
+  profile: ProfileRecord; profiles: ProfileRecord[]; records: PageProps['records']; onClose(): void; reload(): Promise<void>
+}) {
+  const [other, setOther] = useState<ProfileRecord>()
+  const nameOf = ({ data }: ProfileRecord) => `${data.picture} ${data.nickname || t.player}`
+  const finish = async ({ changed }: Merge) => {
+    await putRecords(changed)
+    await deleteProfile(other!.id)
+    await reload()
+    onClose()
+  }
+  if (other) {
+    const merge = joinProfiles(records, other.id, profile.id)
+    if (merge.conflicts.length) return <ChooseSaves merge={merge} text={t.whichSaveJoin} names={[nameOf(profile), nameOf(other)]} onClose={onClose} onDone={finish} />
+    return <Confirm text={t.joinSure(nameOf(other), nameOf(profile))} action={t.join} onClose={onClose} onConfirm={() => finish(merge)} />
+  }
+  return (
+    <Dialog onClose={onClose}>
+      <div class="stack">
+        <h2>{t.joinPlayers}</h2>
+        <p>{t.joinText(nameOf(profile))}</p>
+        {profiles.filter(({ id }) => id !== profile.id).map(item => <button key={item.id} onClick={() => setOther(item)}>{nameOf(item)}</button>)}
+        <button class="quiet" onClick={onClose}>{t.cancel}</button>
+      </div>
+    </Dialog>
+  )
+}
+
 /** Asks about one saved game after the other. */
-function ChooseSaves({ merge, onClose, onDone }: { merge: Merge; onClose(): void; onDone(merge: Merge): Promise<void> }) {
+function ChooseSaves({ merge, text, names, onClose, onDone }: {
+  merge: Merge; text: string; names: [device: string, other: string]; onClose(): void; onDone(merge: Merge): Promise<void>
+}) {
   const [conflict, ...rest] = merge.conflicts
   const [state, setState] = useState({ changed: merge.changed, conflict, rest })
   const time = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
   const choose = (backup: boolean) => {
-    const changed = backup ? [...state.changed, { ...state.conflict!.backup, updated: now() }] : state.changed
+    const changed = backup ? [...state.changed, { ...state.conflict!.other, updated: now() }] : state.changed
     const [next, ...others] = state.rest
     if (next) setState({ changed, conflict: next, rest: others })
     else void onDone({ changed, conflicts: [] })
@@ -287,22 +325,10 @@ function ChooseSaves({ merge, onClose, onDone }: { merge: Merge; onClose(): void
     <Dialog onClose={onClose}>
       <div class="stack">
         <h2>{state.conflict!.device.data.game}</h2>
-        <p>{t.whichSave}</p>
-        <button onClick={() => choose(false)}>{t.keepDevice}, {time.format(new Date(state.conflict!.device.updated))}</button>
-        <button onClick={() => choose(true)}>{t.keepBackup}, {time.format(new Date(state.conflict!.backup.updated))}</button>
-        <button class="quiet" onClick={onClose}>{t.cancel}</button>
-      </div>
-    </Dialog>
-  )
-}
-
-function Confirm({ text, onClose, onConfirm }: { text: string; onClose(): void; onConfirm(): Promise<void> }) {
-  return (
-    <Dialog onClose={onClose}>
-      <div class="stack">
         <p>{text}</p>
-        <button class="danger" onClick={() => void onConfirm().then(onClose)}>{t.delete}</button>
-        <button onClick={onClose}>{t.cancel}</button>
+        <button onClick={() => choose(false)}>{names[0]}, {time.format(new Date(state.conflict!.device.updated))}</button>
+        <button onClick={() => choose(true)}>{names[1]}, {time.format(new Date(state.conflict!.other.updated))}</button>
+        <button class="quiet" onClick={onClose}>{t.cancel}</button>
       </div>
     </Dialog>
   )

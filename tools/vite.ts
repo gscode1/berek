@@ -8,7 +8,7 @@ export const viteConfig = (sync = ''): InlineConfig => ({
   base: './',
   logLevel: 'warn',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  plugins: [{ name: 'sync-address', transformIndexHtml: { order: 'pre', handler: html => html.replace(' __SYNC__', sync && ` ${new URL(sync).origin}`) } }],
+  plugins: [{ name: 'sync-address', transformIndexHtml: { order: 'pre', handler: html => html.replace(' __SYNC__', sync.startsWith('http') ? ` ${new URL(sync).origin}` : '') } }],
   build: {
     emptyOutDir: true,
     modulePreload: { polyfill: false },

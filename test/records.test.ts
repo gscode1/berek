@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mergeBackup, readBackup } from '../portal/src/backup.ts'
+import { joinProfiles, mergeBackup, readBackup, renewIds } from '../portal/src/backup.ts'
 import { isRecord, localTime } from '../portal/src/records.ts'
 import type { DataRecord } from '../portal/src/records.ts'
 
@@ -51,4 +51,23 @@ test('the latest update wins, and saves that differ are left to the parent', () 
 test('local times carry their offset', () => {
   assert.match(localTime(new Date()), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/)
   assert.equal(Math.floor(Date.parse(localTime(new Date(1_750_000_000_000))) / 1000), 1_750_000_000)
+})
+
+test('joining two players moves rounds, and asks when both have a save', () => {
+  const other = '22222222-2222-3333-4444-555555555555'
+  const theirs = { ...round, id: '88888888-2222-3333-4444-555555555555', profile: other } as DataRecord
+  const theirSave = { ...save(2), id: `${other}:g`, profile: other } as DataRecord
+  const all = [child, round, theirs, theirSave]
+  const free = joinProfiles(all, other, profile)
+  assert.deepEqual(free.changed.map(({ id, profile }) => [id, profile]), [[theirs.id, profile], [`${profile}:g`, profile]])
+  const asked = joinProfiles([...all, save(1)], other, profile)
+  assert.deepEqual([asked.changed.length, asked.conflicts.map(({ other }) => other.id)], [1, [`${profile}:g`]])
+})
+
+test('a restored player gets new ids, and one who is still here keeps them', () => {
+  const renewed = renewIds([child, save(1), round], [])
+  assert.ok(renewed.every(isRecord))
+  assert.equal(new Set(renewed.map(record => record.profile)).size, 1)
+  assert.ok(renewed.every(record => record.profile !== profile))
+  assert.deepEqual(renewIds([child, round], [child]), [child, round])
 })

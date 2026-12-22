@@ -109,7 +109,10 @@ export function loadSite(settingsFile = path.join(root, 'site.json')): Site {
       problems.push(`${settingsFile}: "languages" may list only ${PORTAL_LANGUAGES.join(', ')}`)
     else site.languages = languages
   }
-  if (settings.sync !== undefined) site.sync = String(settings.sync)
+  if (settings.sync !== undefined) {
+    if (typeof settings.sync === 'string' && /^(https:\/\/|http:\/\/localhost[:/]|\.\/)/.test(settings.sync)) site.sync = settings.sync
+    else problems.push(`${settingsFile}: "sync" must start with https:// or, on the same host, with ./`)
+  }
 
   const content = settings.content ?? ['.']
   if (!Array.isArray(content) || !content.every(folder => typeof folder === 'string')) {
