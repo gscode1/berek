@@ -1,0 +1,13 @@
+{
+  "sdk": 1,
+  "title": { "pl": "Świąteczny wyścig" },
+  "description": { "pl": "Posłuchaj angielskiego słowa i wjedź gokartem we właściwy obrazek." },
+  "ages": [5, 8],
+  "skills": ["english.food", "english.colours", "english.numbers"],
+  "authors": ["Berek"],
+  "license": "MIT",
+  "credits": [
+    { "path": "assets/fonts/baloo-2/", "source": "https://github.com/EkType/Baloo2", "author": "The Baloo 2 Project Authors", "license": "OFL-1.1" },
+    { "path": "assets/fonts/nunito/", "source": "https://github.com/googlefonts/nunito", "author": "The Nunito Project Authors", "license": "OFL-1.1" }
+  ]
+}

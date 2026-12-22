@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Świąteczny wyścig</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Tor wyścigowy. Strzałki w lewo i w prawo zmieniają tor."></canvas>
+
+<div id="hud" hidden>
+  <div class="row">
+    <div class="pill" id="place" aria-live="polite">3. miejsce</div>
+    <div class="track"><i id="bar" ></i></div>
+    <div class="pill"><span class="ci"></span><span id="coins">0</span></div>
+  </div>
+  <div id="order" aria-hidden="true"></div>
+  <button id="word" hidden aria-label="Posłuchaj jeszcze raz"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#5b78b8"/><path d="M11 19h7l9-7v24l-9-7h-7z" fill="#fff"/><path d="M32 17q5 7 0 14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><span id="wtxt"></span></button>
+  <div id="tip" hidden>Dotknij toru z właściwym obrazkiem!</div>
+</div>
+<div id="toast" aria-live="polite" hidden></div>
+<div id="learn" hidden></div>
+
+<section class="screen" id="menu">
+  <div class="top">
+    <div class="bar"><div class="pill"><span class="ci"></span><span class="wal">0</span></div></div>
+    <h1>Świąteczny wyścig</h1>
+  </div>
+  <div class="who" id="who"><button id="prevc" aria-label="Poprzednia postać"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="nextc" aria-label="Następna postać"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <div class="low">
+    <p class="p">Dotknij obrazka i posłuchaj:</p>
+    <div class="words" id="mwords"></div>
+    <div class="btns"><button class="go" id="go">Start!</button><button class="shopb" id="toshop">Sklepik</button></div>
+  </div>
+</section>
+
+<section class="screen" id="shop" hidden>
+  <div class="bar"><button class="back" id="shopback">Wróć</button><h2>Sklepik</h2><div class="pill"><span class="ci"></span><span class="wal">0</span></div></div>
+  <div class="cab" id="cab"></div>
+  <p class="p" id="smsg" aria-live="polite">Wybierz postać i zbieraj monety na ubranka!</p>
+  <h3>Postać (za darmo)</h3><div class="items" id="i-char"></div>
+  <h3>Czapki</h3><div class="items" id="i-hat"></div>
+  <h3>Okulary</h3><div class="items" id="i-glasses"></div>
+  <h3>Gokarty</h3><div class="items" id="i-kart"></div>
+</section>
+
+<section class="screen" id="end" hidden></section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

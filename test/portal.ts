@@ -179,9 +179,38 @@ async function run(type: BrowserType, built: string) {
   fs.rmSync(folder, { recursive: true })
 }
 
+/** A whole race on a fast clock. Steering is blind, so this checks the flow and not the score. */
+async function race(type: BrowserType, built: string) {
+  const site = await serve(built)
+  const browser = await type.launch()
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'pl-PL', serviceWorkers: 'block' })
+  page.setDefaultTimeout(10_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.clock.install()
+  await page.goto(`${site.url}player.html?game=monkey-race`)
+  const game = page.frameLocator('iframe')
+  await game.locator('#mwords button').first().waitFor()
+  await game.locator('#go').click()
+  for (let i = 0; i < 160 && !errors.length && !(await game.locator('#end').isVisible()); i++) {
+    await page.clock.runFor(2500)
+    await game.locator('body').press(i % 2 ? 'ArrowLeft' : 'ArrowRight')
+  }
+  assert.deepEqual(errors, [])
+  await game.locator('#eagain').waitFor()
+  const all = await records(page)
+  const { completed, answers } = all.find(record => record.kind === 'round').data
+  assert.ok(completed && answers.length >= 10)
+  assert.ok(answers.every((answer: any) => answer.choices === 3 && answer.task === 'hear-picture'))
+  assert.ok(all.find(record => record.kind === 'save').data.state.coins > 0)
+  console.log(`✓ ${type.name()}: a whole monkey race is played and stored`)
+  await browser.close()
+  await site.close()
+}
+
 const built = fs.mkdtempSync(path.join(os.tmpdir(), 'berek-site-'))
 execFileSync('node', [path.join(root, 'tools/build.ts'), '--site', path.join(root, 'test/site/site.json'), '--out', built], { stdio: ['ignore', 'ignore', 'inherit'] })
-const outcomes = await Promise.allSettled([chromium, webkit].map(type => run(type, built)))
+const outcomes = await Promise.allSettled([chromium, webkit].flatMap(type => [run(type, built), race(type, built)]))
 fs.rmSync(built, { recursive: true })
 for (const outcome of outcomes) if (outcome.status === 'rejected') console.error('✗', outcome.reason)
 process.exit(outcomes.some(outcome => outcome.status === 'rejected') ? 1 : 0)
