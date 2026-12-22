@@ -1,0 +1,71 @@
+@font-face { font-family: Baloo; src: url(../assets/fonts/baloo-2.woff2); }
+@font-face { font-family: Baloo; src: url(../assets/fonts/baloo-2-ext.woff2); unicode-range: U+0100-02FF; }
+
+:root { --ink: #23364a; --wood: #b9733a; --wood-dark: #8a5024; --leaf: #3f8f5c; --cream: #fff8e6; --sun: #ffce5c; }
+* { box-sizing: border-box; min-width: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+body {
+  display: flex; flex-direction: column; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: var(--cream); color: var(--ink); font: 700 20px/1.25 Baloo, system-ui, sans-serif;
+}
+#scene { flex: 1 1 40%; min-height: 0; background: linear-gradient(#a9dcf2 0 62%, #4aa3cf 62%); }
+#scene svg { display: block; width: 100%; height: 100%; }
+section { flex: 0 0 auto; min-height: 58%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px 16px 18px; text-align: center; }
+h1 { font-size: clamp(30px, 8vw, 46px); line-height: 1.05; }
+
+button { font: inherit; color: inherit; border: 0; border-radius: 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid #2f7de0; outline-offset: 3px; }
+.big { min-height: 68px; padding: 6px 44px; background: var(--wood); color: #fff; font-size: 30px; box-shadow: 0 7px 0 var(--wood-dark); }
+.big:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--wood-dark); }
+
+#friends { display: grid; grid-template-columns: repeat(8, minmax(0, 52px)); gap: 6px; width: 100%; justify-content: center; }
+#friends svg { width: 100%; }
+#friends .later { opacity: 0.22; filter: grayscale(1) brightness(0.5); }
+
+#question { font-size: clamp(42px, 12vw, 64px); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#answer { display: inline-block; min-width: 2.1em; padding: 0 0.15em; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 4px #e6d9b8; text-align: center; }
+#answer:empty::before { content: '?'; opacity: 0.35; }
+#answer.right { background: #d6f2dd; box-shadow: inset 0 0 0 4px var(--leaf); }
+#answer.shown { background: #ffe9ad; box-shadow: inset 0 0 0 4px #e0a92e; }
+
+#keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: 100%; max-width: 380px; }
+#keys button { min-height: clamp(46px, 7.4vh, 64px); background: #fff; font-size: 30px; box-shadow: 0 4px 0 #e6d9b8; }
+#keys button:active { transform: translateY(3px); box-shadow: 0 1px 0 #e6d9b8; }
+#keys .ok { background: var(--leaf); color: #fff; box-shadow: 0 4px 0 #2b6b42; }
+#keys .hint { font-size: 20px; }
+#keys .erase, #keys .hint { background: #f1e6c8; }
+
+#help { display: flex; gap: 10px; align-items: stretch; justify-content: center; }
+#help svg { height: min(26vh, 230px); max-width: 76vw; }
+#practise { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#practise span { padding: 4px 14px; border-radius: 14px; background: #ffe9ad; }
+
+.animal { transition: transform 0.55s cubic-bezier(0.4, 0, 0.5, 1); }
+.hop { animation: hop 0.55s; }
+@keyframes hop { 50% { transform: translateY(-46px); } }
+.new-plank { animation: drop 0.35s; }
+@keyframes drop { from { transform: translateY(-70px); opacity: 0; } }
+
+/* Wide and low: the river on the left, the keys on the right. */
+@media (min-aspect-ratio: 11/10) {
+  body { flex-direction: row; }
+  #scene { flex: 1 1 56%; }
+  section { flex: 0 1 44%; padding-top: 64px; }
+  #question { font-size: clamp(34px, 6vw, 64px); }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 480px) {
+  section { gap: 8px; padding: 8px 12px; }
+  #play { padding-right: 68px; }
+  #question { font-size: 34px; }
+  #keys { grid-template-columns: repeat(4, 1fr); }
+  #keys button { min-height: 46px; font-size: 24px; }
+  #keys .hint { font-size: 17px; }
+  /* No room next to the keys, so the dots lie on the river. */
+  #help { position: fixed; left: 28%; bottom: 10px; translate: -50%; padding: 10px; border-radius: 16px; background: var(--cream); }
+  #help svg { height: 36vh; }
+  .big { min-height: 52px; font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.stopped * { animation-play-state: paused !important; }

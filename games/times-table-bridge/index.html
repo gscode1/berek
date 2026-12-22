@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Times table bridge</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true"></div>
+
+<section id="start">
+  <h1></h1>
+  <div id="friends"></div>
+  <button class="big" id="go"></button>
+</section>
+
+<section id="play" hidden>
+  <p id="question" aria-live="polite"><span id="task"></span> = <output id="answer"></output></p>
+  <div id="help" hidden></div>
+  <div id="keys"></div>
+  <button class="big" id="next" hidden></button>
+</section>
+
+<section id="end" hidden>
+  <h1></h1>
+  <p id="result"></p>
+  <div id="practise"></div>
+  <button class="big" id="again"></button>
+</section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
