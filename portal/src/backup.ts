@@ -60,8 +60,9 @@ export function renewIds(backup: DataRecord[], device: DataRecord[]): DataRecord
 
 /** Moves the rounds and saved games of one player to another. The caller then deletes the first one. */
 export function joinProfiles(records: DataRecord[], from: string, to: string): Merge {
-  const updated = new Date().toISOString()
+  // Later than the stored version even if the clock of this device is slow, or the server would keep the old one.
+  const later = (time: string) => new Date(Math.max(Date.now(), Date.parse(time) + 1)).toISOString()
   const moved = records.filter(record => record.profile === from && record.kind !== 'profile').map(record =>
-    ({ ...record, profile: to, updated, ...(record.kind === 'save' && { id: `${to}:${record.data.game}` }) }) as DataRecord)
+    ({ ...record, profile: to, updated: later(record.updated), ...(record.kind === 'save' && { id: `${to}:${record.data.game}` }) }) as DataRecord)
   return mergeBackup(records.filter(record => record.kind === 'save' && record.profile === to), moved)
 }

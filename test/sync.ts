@@ -112,6 +112,15 @@ try {
   assert.deepEqual(state, { crossed: 5 })
   log('two players of one child are joined on both devices')
 
+  await tablet.getByRole('button', { name: 'Sign out' }).click()
+  await tablet.getByRole('button', { name: 'Delete this player' }).click()
+  await tablet.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await tablet.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal(await tablet.locator('.round').count(), 0)
+  await signIn(tablet)
+  assert.equal(await tablet.locator('.round').count(), 2)
+  log('deleting a player while signed out leaves the account alone')
+
   await phone.getByRole('button', { name: 'Delete account' }).click()
   await phone.getByRole('button', { name: 'Delete', exact: true }).click()
   await phone.getByText('The account is deleted').waitFor()

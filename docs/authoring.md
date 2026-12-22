@@ -13,10 +13,10 @@ npm run dev
 ```
 
 `npm run dev` prints an address for each game. It shows the game in the real player next to a list of
-the answers it reports. Reload the page after a change; there is nothing to compile.
+the answers it reports, with buttons for screen sizes and languages. Reload the page after a change; there is
+nothing to compile. Another port: `npm run dev -- --port 5190`.
 
-A private game lives outside this repository, see [self-hosting.md](self-hosting.md). Every command below
-then needs `--site path/to/site.json`.
+A private game lives outside this repository, see [self-hosting.md](self-hosting.md) and the commands at the end.
 
 ## The smallest game
 
@@ -117,14 +117,25 @@ A real game also shows the right answer after a mistake. `games/times-table-brid
 - **Libraries:** imports from npm do not work. Copy a library into `vendor/` with its licence text and import it
   by its relative path.
 - **Not allowed:** external addresses (even in comments), browser storage, network calls, dialogs, `eval`.
-- **A new skill:** add `skills/<subject>.<name>.json`. Its item ids are permanent, so choose them with care.
+- **A new skill:** add `skills/<subject>.<name>.json`, for a private one `local-<subject>.<name>.json`. Its item ids
+  are permanent, so choose them with care. Parents see the texts:
+
+  ```json
+  {
+    "title": { "en": "English: numbers", "pl": "Angielski: liczby" },
+    "language": "en",
+    "items": { "two": { "en": "two", "pl": "two (dwa)" }, "2x3": "2 × 3" }
+  }
+  ```
+
+  A text can be the same for all languages, as in `2x3`. `language` is only for skills that teach a language.
 
 ### Kit
 
 | Function | Use |
 |---|---|
-| `plan(items, status, { size, difficultShare, maxUnfinished })` | The questions of a round. `items` starts with the easiest |
-| `retry(queue, index, gap = 3)` | Asks the item at `index` again a few questions later |
+| `plan(items, status, { size, difficultShare, maxUnfinished })` | The questions of a round. `items` starts with the easiest. A new child gets at most `maxUnfinished` (8) different items, repeated to fill `size` (10) |
+| `retry(queue, index, gap = 3)` | Asks the item at `index` again a few questions later. The queue gets longer and it returns `true`, unless the item is waiting there already |
 | `shuffle(list)` | A mixed copy |
 | `sfx.tap()`, `.right()`, `.wrong()`, `.win()` | Sounds that are the same in every game |
 | `tone(hertz, { at, length, type, volume, slideTo })` | One note, times in seconds |
@@ -137,6 +148,15 @@ npm run cover -- my-game --tap "#go"   # makes cover.webp; needed before the fir
 npm run validate -- my-game
 npm run build
 npm run browser -- my-game             # opens it in two browsers at four sizes
+```
+
+For a private game, name your site and an output folder:
+
+```sh
+npm run cover -- local-my-game --site ../my-berek/site.json --tap "#go"
+npm run validate -- local-my-game --site ../my-berek/site.json
+npm run build -- --site ../my-berek/site.json --out ../my-berek/dist
+npm run browser -- local-my-game --dist ../my-berek/dist
 ```
 
 The browser check only opens the game; it cannot play. Play a round yourself on a phone-sized and a

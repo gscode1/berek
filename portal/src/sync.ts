@@ -6,11 +6,12 @@ import { allRecords, allUnsent, applySync, device, markAllUnsent } from './store
 
 export type Outcome = 'done' | 'offline' | 'signed-out' | 'full'
 
-const BATCH = 3_000_000 // characters; the server accepts about twice as much
+const BATCH = 3_000_000 // bytes; the server accepts twice as much
 const BATCH_RECORDS = 500
 
 let server = ''
 export const useServer = (address: string) => (server = address)
+export const hasServer = () => Boolean(server)
 export const isSignedIn = () => Boolean(server && device.get('token'))
 
 async function request(method: string, path: string, body: unknown = {}): Promise<{ status: number; data: Record<string, unknown> }> {
@@ -69,7 +70,7 @@ async function exchange(): Promise<Outcome> {
     let rest = false
     for (const record of waiting.size ? await allRecords() : []) {
       if (!waiting.has(record.id)) continue
-      const length = JSON.stringify(record).length
+      const { length } = new TextEncoder().encode(JSON.stringify(record))
       if (records.length && (size + length > BATCH || records.length >= BATCH_RECORDS)) {
         rest = true
         break

@@ -1,7 +1,8 @@
 // The author's page: a game in the real player, next to a live list of what it reports.
 // It is served by `npm run dev` only and is not part of the published site.
 import type { RoundRecord } from './records.ts'
-import { allRecords, deleteEverything } from './store.ts'
+import { allRecords, deleteEverything, device } from './store.ts'
+import type { Catalogue } from './types.ts'
 
 const find = (id: string) => document.getElementById(id)!
 const frame = find('game') as HTMLIFrameElement
@@ -24,6 +25,17 @@ async function open() {
   find('problems').textContent = problems.join('\n')
 }
 find('reload').onclick = open
+
+const { languages }: Catalogue = await (await fetch('catalogue.json')).json()
+for (const code of languages) {
+  const button = document.createElement('button')
+  button.textContent = code
+  button.onclick = () => {
+    device.set('language', code)
+    void open()
+  }
+  find('sizes').append(button)
+}
 find('clear').onclick = async () => {
   await deleteEverything()
   await open()

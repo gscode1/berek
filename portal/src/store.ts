@@ -64,8 +64,12 @@ export const deleteEverything = () => transaction('readwrite', (records, unsent)
 })
 
 export const allUnsent = () => transaction<Unsent[]>('readonly', (_, unsent) => wait(unsent.getAll()))
-/** After signing in, the account has to get everything. */
+/**
+ * After signing in, the account has to get everything. Players deleted while signed out were deleted
+ * from this device only, so the account keeps them and sends them back.
+ */
 export const markAllUnsent = () => transaction('readwrite', async (records, unsent) => {
+  unsent.clear()
   for (const id of await wait(records.getAllKeys())) unsent.put({ id })
 })
 

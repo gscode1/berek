@@ -16,7 +16,8 @@ export interface Options {
   sendCode?(name: string, code: string): Promise<void>
 }
 
-const MAX_BODY = 6_000_000 // several saved games of 1 MB
+const MAX_SYNC = 6_000_000 // several saved games of 1 MB
+const MAX_BODY = 10_000 // of all other requests, which anyone can send
 const MAX_RECORDS = 1000
 const NEW_ACCOUNT_MAILS_PER_HOUR = 200 // so that a public server cannot be used to flood strangers
 
@@ -50,7 +51,6 @@ export function createApp(store: Store, { origin, openRegistration = false, send
     invitations = invitations.filter(time => time > Date.now() - 3_600_000)
     return invitations.length < NEW_ACCOUNT_MAILS_PER_HOUR && invitations.push(Date.now()) > 0
   }
-  app.use(bodyLimit({ maxSize: MAX_BODY }))
   if (origin) app.use(cors({ origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['POST', 'DELETE'] }))
   app.use(async (c, next) => {
     await next()
@@ -64,6 +64,12 @@ export function createApp(store: Store, { origin, openRegistration = false, send
 
   const body = (c: Context): Promise<unknown> => c.req.json().catch(() => null)
   const tokenOf = (c: Context) => c.req.header('Authorization')?.replace(/^Bearer /, '') ?? ''
+
+  const limit = (maxSize: number) => bodyLimit({ maxSize, onError: c => c.json({ error: 'size' }, 400) })
+  app.use('/code', limit(MAX_BODY))
+  app.use('/login', limit(MAX_BODY))
+  // Reads a large body only for someone who is signed in.
+  app.use('/sync', async (c, next) => (store.session(tokenOf(c)) === null ? c.json({ error: 'session' }, 401) : next()), limit(MAX_SYNC))
 
   // The answer never tells whether an account exists.
   app.post('/code', async c => {
@@ -93,7 +99,7 @@ export function createApp(store: Store, { origin, openRegistration = false, send
 
   app.post('/sync', async c => {
     const changes = readChanges(await body(c))
-    // Checked after waiting for the body: the session can end in the meantime.
+    // Checked again after waiting for the body: the session can end in the meantime.
     const account = store.session(tokenOf(c))
     if (account === null) return c.json({ error: 'session' }, 401)
     if (!changes) return c.json({ error: 'records' }, 400)

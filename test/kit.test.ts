@@ -56,9 +56,9 @@ test('one item or none does not break', () => {
 
 test('a missed item comes back once, a few questions later', () => {
   const queue = ['a', 'b', 'c', 'd', 'e']
-  retry(queue, 0)
+  assert.equal(retry(queue, 0), true)
   assert.deepEqual(queue, ['a', 'b', 'c', 'a', 'd', 'e'])
-  retry(queue, 0)
+  assert.equal(retry(queue, 0), false)
   assert.equal(times(queue, 'a'), 2)
   retry(queue, 5)
   assert.deepEqual(queue.slice(-2), ['e', 'e'])

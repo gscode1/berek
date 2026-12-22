@@ -127,3 +127,11 @@ test('logging out and deleting an account end its sessions', async () => {
   assert.equal(await status(two), 401)
   assert.equal(store.hasAccount('parent'), false)
 })
+
+test('strangers cannot make the server read large requests', async () => {
+  const { call, logIn } = start()
+  const large = { name: 'x'.repeat(20_000), code: 'x', since: 0, records: [], deleted: [] }
+  assert.deepEqual([(await call('POST', '/code', large)).status, (await call('POST', '/login', large)).status], [400, 400])
+  assert.equal((await call('POST', '/sync', large)).status, 401)
+  assert.equal((await call('POST', '/sync', large, await logIn())).status, 200)
+})

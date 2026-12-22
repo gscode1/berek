@@ -39,7 +39,7 @@ my-berek/
 npm run build -- --site /path/to/my-berek/site.json --out /path/to/my-berek/dist
 ```
 
-`dev`, `validate` and `cover` take `--site` too. See [authoring.md](authoring.md).
+`dev`, `validate` and `cover` take `--site` too, and `browser` takes `--dist` with the output folder. See [authoring.md](authoring.md).
 
 **Updating:** get the new version of this repository, read [CHANGELOG.md](../CHANGELOG.md), run `npm install` and build again.
 
@@ -70,6 +70,8 @@ DATABASE=/path/to/berek.sqlite npm run server -- code family
 ```
 
 - Put the server behind HTTPS. It does not encrypt connections itself.
+- With a mail server, limit how often one address may call `/api/code` in the proxy in front, for example to 10 an hour.
+  Otherwise a stranger can use up the mails that one account may get.
 - Back up the database with `sqlite3 berek.sqlite ".backup copy.sqlite"`, not by copying the open file.
 - Whoever runs a public server is responsible for the data on it. See [privacy.md](privacy.md) for a draft policy.
 

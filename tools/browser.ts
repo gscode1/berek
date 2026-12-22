@@ -15,9 +15,14 @@ const { values, positionals } = parseArgs({
 })
 const SIZES = { phone: [360, 740], 'phone-landscape': [740, 360], tablet: [768, 1024], 'tablet-landscape': [1024, 768] } as const
 
+const stop = (text: string): never => {
+  console.error(`✗ ${text}`)
+  process.exit(1)
+}
+if (!fs.existsSync(path.join(values.dist, 'catalogue.json'))) stop(`there is no built site in ${values.dist}; run "npm run build" first, or name its folder with --dist`)
 const catalogue: Catalogue = JSON.parse(fs.readFileSync(path.join(values.dist, 'catalogue.json'), 'utf8'))
 const games = catalogue.games.map(game => game.id).filter(id => !positionals.length || positionals.includes(id))
-if (!games.length) throw new Error('no such game in the built site; run "npm run build" first')
+if (!games.length) stop(`the site in ${values.dist} has only ${catalogue.games.map(({ id }) => id).join(', ')}; build it again, or name another folder with --dist`)
 const site = await serve(values.dist)
 
 async function open(browser: Browser, game: string, size: keyof typeof SIZES): Promise<string[]> {

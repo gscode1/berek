@@ -6,7 +6,7 @@ description: Create or change a learning game for Berek, the portal of education
 # Create a Berek game
 
 Read `docs/authoring.md` completely, then PRD sections 5, 6 and 8 in `docs/prd.md`. Read the source of
-`games/times-table-bridge` as an example. Do not change `portal/`, `sdk/` or `kit/` for a game.
+`games/times-table-bridge` in this repository as an example. Do not change `portal/`, `sdk/` or `kit/` for a game.
 
 ## 1. Agree on the idea
 
@@ -17,7 +17,8 @@ Settle these before writing code, and ask only about what the request leaves ope
 - **How the child answers.** Answering is the main action of the game, not a question between bits of play.
 - **What gets better** when the child answers well, and what a mistake costs: seconds, never earlier rewards.
 
-Private games and skills have ids that start with `local-` and live outside this repository.
+Private games and skills have ids that start with `local-` and live outside this repository. The commands for them
+are at the end of `docs/authoring.md`.
 
 ## 2. Build
 

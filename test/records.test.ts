@@ -65,6 +65,12 @@ test('joining two players moves rounds, and asks when both have a save', () => {
   assert.deepEqual([asked.changed.length, asked.conflicts.map(({ other }) => other.id)], [1, [`${profile}:g`]])
 })
 
+test('moved records are later than the stored ones even when the clock is slow', () => {
+  const future = new Date(Date.now() + 3_600_000).toISOString()
+  const [moved] = joinProfiles([{ ...round, updated: future } as DataRecord], profile, '22222222-2222-3333-4444-555555555555').changed
+  assert.ok(Date.parse(moved!.updated) > Date.parse(future))
+})
+
 test('a restored player gets new ids, and one who is still here keeps them', () => {
   const renewed = renewIds([child, save(1), round], [])
   assert.ok(renewed.every(isRecord))

@@ -57,7 +57,7 @@ if (process.argv[1] === import.meta.filename) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { site: { type: 'string' } } })
   const { site, problems } = await buildContent(values.site) // packs every game, so it finds missing files too
   const all = [...problems]
-  for (const id of positionals) if (!site.games.some(game => game.id === id)) all.push(`there is no valid game "${id}"`)
+  for (const id of positionals) if (!site.games.some(game => game.id === id)) all.push(`there is no valid game "${id}" in ${site.folders.map(folder => path.relative(process.cwd(), path.join(folder, 'games'))).join(' or ')}; a private game needs --site`)
   for (const game of site.games)
     if (!positionals.length || positionals.includes(game.id))
       all.push(...gameProblems(game).map(problem => `${path.relative(process.cwd(), game.folder)}/${problem}`))

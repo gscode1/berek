@@ -129,9 +129,7 @@ async function check() {
   } else {
     round.repairs.set(item, [...new Set([...ropes, part])])
     round.missed.add(item)
-    const length = round.queue.length
-    if (round.tries.get(item) < MAX_TRIES) retry(round.queue, round.index)
-    if (round.queue.length > length) round.returning.add(item)
+    if (round.tries.get(item) < MAX_TRIES && retry(round.queue, round.index)) round.returning.add(item)
   }
 
   scene.draw(round.planks, progress.crossed, correct ? part : -1)

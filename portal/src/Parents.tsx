@@ -9,7 +9,7 @@ import { skillProgress } from './progress.ts'
 import type { ItemProgress } from './progress.ts'
 import type { ProfileRecord, RoundRecord, SaveRecord } from './records.ts'
 import { allRecords, deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
-import { isSignedIn, signOut } from './sync.ts'
+import { hasServer, isSignedIn, signOut } from './sync.ts'
 import { language, languageName, localized, t } from './text.ts'
 import type { Catalogue, Skill } from './types.ts'
 
@@ -258,9 +258,10 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
     const backup = readBackup(await file.text())
     if (backup === 'damaged') return setMessage(t.importDamaged)
     if (backup === 'newer') return setMessage(t.importNewer)
-    // The account remembers deleted players, so a restored one has to come back as a new player.
+    // The account remembers deleted players, so a restored one has to come back as a new player. That also
+    // holds before signing in, because the account may delete the player again afterwards.
     const here = await allRecords()
-    const result = mergeBackup(here, isSignedIn() ? renewIds(backup, here) : backup)
+    const result = mergeBackup(here, hasServer() ? renewIds(backup, here) : backup)
     if (result.conflicts.length) setMerge(result)
     else await finish(result)
   }

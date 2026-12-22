@@ -109,9 +109,7 @@ async function answer(number, button) {
     round.dark.delete(item)
   } else {
     round.dark.set(item, [...new Set([...dark, lantern])])
-    const { length } = round.queue
-    if (round.tries.get(item) < MAX_TRIES) retry(round.queue, round.index)
-    if (round.queue.length > length) round.returning.add(item)
+    if (round.tries.get(item) < MAX_TRIES && retry(round.queue, round.index)) round.returning.add(item)
   }
 
   drawScene($('scene'), round.lanterns, progress.houses, lantern)

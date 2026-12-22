@@ -14,7 +14,10 @@ const { positionals: [game], values } = parseArgs({
   options: { site: { type: 'string' }, tap: { type: 'string', multiple: true, default: [] }, language: { type: 'string', default: 'en' }, style: { type: 'string', default: '' }, wait: { type: 'string', default: '1500' } },
 })
 const folder = loadSite(values.site).folders.map(folder => path.join(folder, 'games', game ?? '')).find(folder => game && fs.existsSync(folder))
-if (!folder) throw new Error('name a game of this site')
+if (!folder) {
+  console.error(`✗ there is no game "${game ?? ''}" in this site; a private game needs --site`)
+  process.exit(1)
+}
 const file = path.join(folder, 'cover.webp')
 // A game without a cover cannot be built, so the first picture replaces a borrowed one.
 if (!fs.existsSync(file)) fs.copyFileSync(path.join(root, 'games/times-table-bridge/cover.webp'), file)

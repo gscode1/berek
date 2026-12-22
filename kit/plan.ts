@@ -78,10 +78,11 @@ function spread(first: string, rest: string[]): string[] {
 
 /**
  * Brings a missed item back `gap` questions after position `index`.
- * Changes `queue`. Does nothing if the item is already waiting later in the round.
+ * Makes `queue` one longer and returns true, or returns false if the item is already waiting later in the round.
  */
-export function retry(queue: string[], index: number, gap = 3): void {
+export function retry(queue: string[], index: number, gap = 3): boolean {
   const item = queue[index]
-  if (item === undefined || queue.indexOf(item, index + 1) !== -1) return
+  if (item === undefined || queue.indexOf(item, index + 1) !== -1) return false
   queue.splice(Math.min(index + gap, queue.length), 0, item)
+  return true
 }
