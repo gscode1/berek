@@ -32,7 +32,7 @@ export interface GameInfo {
   credits: Credit[]
 }
 
-/** What the player needs to run a game. Written at the top of every packed file. */
+/** What the player needs to run a game. */
 export interface PackedInfo {
   id: string
   /** Hash of the game's folder. An SDK update does not change it. */
@@ -41,6 +41,14 @@ export interface PackedInfo {
   languages: string[]
   /** Item ids by skill id. */
   skills: Record<string, string[]>
+  /** By skill id: item ids that proved wrong, and their replacements. */
+  replaced: Record<string, Record<string, string>>
+}
+
+/** The contents of a packed file. */
+export interface PackedGame {
+  info: PackedInfo
+  html: string
 }
 
 export interface CatalogueGame extends Omit<GameInfo, 'sdk'> {

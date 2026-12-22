@@ -15,6 +15,8 @@ export interface ItemProgress extends ItemStatus {
   answers: number
   /** Rounds with a mistake among the last rounds that asked the item. */
   recentMistakes: number
+  /** How many rounds that covers, at most five. */
+  recentRounds: number
   lastMistake: string
   /** Wrong answers and how often each was given, most frequent first. */
   given: [answer: string, times: number][]
@@ -70,7 +72,8 @@ function itemProgress(item: string, rounds: { round: Round; answers: Round['answ
     }
   }
 
-  const recentMistakes = mistakes.slice(-RECENT_ROUNDS).filter(Boolean).length
+  const recent = mistakes.slice(-RECENT_ROUNDS)
+  const recentMistakes = recent.filter(Boolean).length
   const known = evidence >= ENOUGH_EVIDENCE - 1e-9 && days.size >= ENOUGH_DAYS
   return {
     item,
@@ -78,6 +81,7 @@ function itemProgress(item: string, rounds: { round: Round; answers: Round['answ
     due: today >= (due ?? uncountedDue),
     answers: rounds.reduce((sum, { answers }) => sum + answers.length, 0),
     recentMistakes,
+    recentRounds: recent.length,
     lastMistake,
     given: [...given].sort((a, b) => b[1] - a[1]),
   }

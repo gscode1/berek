@@ -1,9 +1,10 @@
-// Turns a game folder into one HTML file that needs no network.
+// Turns a game folder into one HTML page that needs no network. It is published inside a JSON file:
+// opened directly, an HTML file would run on the portal's own address, outside the sandbox.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as esbuild from 'esbuild'
-import type { PackedInfo } from '../portal/src/types.ts'
+import type { PackedGame, PackedInfo } from '../portal/src/types.ts'
 import { listFiles, root } from './content.ts'
 import type { Site } from './content.ts'
 
@@ -32,12 +33,7 @@ export const hash = (...parts: (string | Buffer)[]) => {
 // Keeps code from closing its script element or starting an HTML comment in it.
 const inScript = (code: string) => `<script>${code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`
 
-export interface Packed {
-  html: string
-  info: PackedInfo
-}
-
-export async function pack(game: Site['games'][number], skills: Site['skills'], { dev = false } = {}): Promise<Packed> {
+export async function pack(game: Site['games'][number], skills: Site['skills'], { dev = false } = {}): Promise<PackedGame> {
   const { id, folder, info } = game
   const files = listFiles(folder)
 
@@ -127,6 +123,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     title: info.title,
     languages: Object.keys(info.title),
     skills: Object.fromEntries(info.skills.map(skill => [skill, Object.keys(skills[skill]!.items)])),
+    replaced: Object.fromEntries(info.skills.map(skill => [skill, skills[skill]!.replaced ?? {}])),
   }
   const runtime = {
     files: Object.fromEntries(wanted.map(file => [file, { type: typeOf(file), data: read(file).toString('base64') }])),
@@ -135,11 +132,11 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     dev,
   }
 
-  if (!/<head\b[^>]*>/i.test(html) || !/<\/body>/i.test(html)) throw new Error(`${id}: index.html needs <head> and </body>`)
-  html = html
-    .replace(/<head\b[^>]*>/i, head => `${head}\n<meta http-equiv="Content-Security-Policy" content="${POLICY}">\n${inScript(`window.__berek = ${JSON.stringify(runtime)}`)}`)
-    .replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${modules.join('')}\n</body>`)
-  // The player reads this line, so a saved game describes itself without a connection.
-  const line = `<!--berek ${JSON.stringify(packedInfo).replace(/[<>]/g, character => `\\u00${character.charCodeAt(0).toString(16)}`).replace(/--/g, '-\\u002d')}-->`
-  return { html: `${line}\n${html}`, info: packedInfo }
+  // Our own start of the page comes before any markup of the game, so nothing can run ahead of the
+  // policy. The HTML parser merges the game's own <html> and <head> tags into it.
+  const start = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}">` +
+    inScript(`window.__berek = ${JSON.stringify(runtime)}`)
+  if (!/<\/body>/i.test(html)) throw new Error(`${id}: index.html needs </body>`)
+  html = html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${modules.join('')}\n</body>`)
+  return { info: packedInfo, html: `${start}\n${html}` }
 }

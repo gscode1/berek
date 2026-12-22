@@ -38,7 +38,6 @@ declare global {
 }
 
 const packed = window.__berek
-const alone = window.parent === window
 const urls: Record<string, string> = {}
 const listeners = { pause: [] as (() => void)[], resume: [] as (() => void)[] }
 const calls = new Map<number, { resolve(value: any): void; reject(error: Error): void }>()
@@ -46,7 +45,7 @@ let lastCall = 0
 let inRound = false
 
 function mistake(text: string) {
-  if (packed.dev || alone) throw new Error(`Berek SDK: ${text}`)
+  if (packed.dev) throw new Error(`Berek SDK: ${text}`)
   console.warn(`Berek SDK: ${text}`)
 }
 
@@ -60,7 +59,7 @@ function asset(path: string) {
   return urls[path]
 }
 
-const send = (message: GameMessage) => (alone ? standIn(message) : window.parent.postMessage(message, '*'))
+const send = (message: GameMessage) => window.parent.postMessage(message, '*')
 
 function call<T>(message: { type: 'save'; json: string } | { type: 'items'; skill: string }) {
   return new Promise<T>((resolve, reject) => {
@@ -81,14 +80,6 @@ function receive(message: PortalMessage) {
     // Tells the portal that a save() made in onPause has been sent.
     if (message.type === 'pause') send({ type: 'paused' })
   }
-}
-
-/** Answers like the portal when the packed file is opened on its own. */
-function standIn(message: GameMessage) {
-  console.log('Berek SDK, no portal:', message)
-  if (message.type === 'connect') start({ type: 'connected', language: packed.languages[0]!, saved: null })
-  if (message.type === 'save') receive({ type: 'result', call: message.call })
-  if (message.type === 'items') receive({ type: 'result', call: message.call, value: {} })
 }
 
 let start: (message: PortalMessage & { type: 'connected' }) => void

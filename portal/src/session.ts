@@ -1,0 +1,163 @@
+// One play session: turns the messages of an untrusted game into records.
+import { answerProblem, isObject, MAX_ANSWERS, MAX_SAVE } from '../../sdk/protocol.ts'
+import type { Answer, ItemStatus, PortalMessage } from '../../sdk/protocol.ts'
+import { skillProgress } from './progress.ts'
+import { localTime } from './records.ts'
+import type { DataRecord, Round, RoundRecord, SaveRecord } from './records.ts'
+import type { PackedInfo } from './types.ts'
+
+const SAVE_INTERVAL = 1000
+const MIN_SECONDS = 5 // a shorter round without answers is not worth storing
+const MAX_ROUNDS = 200 // a game that starts more in one session is broken or hostile
+const PAUSE_TIMEOUT = 500
+
+interface Options {
+  info: PackedInfo
+  profile: string
+  language: string
+  send(message: PortalMessage): void
+  put(records: DataRecord[]): Promise<unknown>
+  load(): Promise<DataRecord[]>
+  onConnect(): void
+  /** The device refused to store something, for example because it is full. */
+  onFailure(): void
+}
+
+export type Session = ReturnType<typeof createSession>
+
+export function createSession({ info, profile, language, send, put, load, onConnect, onFailure }: Options) {
+  let round: RoundRecord | undefined
+  let rounds = 0
+  let paused = false
+  let playedSince = 0
+  let waitingSave: { json: string; calls: number[] } | undefined
+  let lastSave = -Infinity
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  let onPaused: (() => void) | undefined
+  let writing: Promise<unknown> = Promise.resolve()
+
+  const base = () => ({ profile, updated: new Date().toISOString() })
+  const write = (record: DataRecord) => {
+    writing = writing.then(() => put([record])).catch(onFailure)
+    return writing
+  }
+
+  function countTime() {
+    const time = performance.now()
+    if (round && !paused) round.data.seconds += (time - playedSince) / 1000
+    playedSince = time
+  }
+
+  function storeRound() {
+    if (!round) return
+    countTime()
+    if (!round.data.answers.length && round.data.seconds < MIN_SECONDS) return
+    void write(structuredClone({ ...round, ...base(), data: { ...round.data, seconds: Math.round(round.data.seconds) } }))
+  }
+
+  function closeRound(completed: boolean) {
+    if (!round) return
+    round.data.completed = completed
+    storeRound()
+    round = undefined
+  }
+
+  /** Writes the newest waiting state. Older ones are skipped, because each replaces the one before. */
+  function flushSave() {
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+    if (!waitingSave) return
+    const { json, calls } = waitingSave
+    waitingSave = undefined
+    lastSave = performance.now()
+    const record: SaveRecord = {
+      ...base(), id: `${profile}:${info.id}`, kind: 'save', data: { game: info.id, version: info.version, state: JSON.parse(json) },
+    }
+    void write(record).then(() => calls.forEach(call => send({ type: 'result', call })))
+  }
+
+  const handlers: Record<string, (message: Record<string, unknown>) => unknown> = {
+    async connect() {
+      closeRound(false) // the game page was reloaded
+      flushSave()
+      await writing
+      const save = (await load()).find(record => record.id === `${profile}:${info.id}`) as SaveRecord | undefined
+      send({ type: 'connected', language, saved: save?.data.state ?? null })
+      if (paused) send({ type: 'pause' })
+      onConnect()
+    },
+    save({ call, json }) {
+      if (!Number.isInteger(call) || typeof json !== 'string') return
+      const refuse = (error: string) => send({ type: 'result', call: call as number, error })
+      if (json.length > MAX_SAVE) return refuse('save() accepts at most 1 MB')
+      try {
+        JSON.parse(json)
+      } catch {
+        return refuse('save() needs JSON')
+      }
+      waitingSave = { json, calls: [...(waitingSave?.calls ?? []), call as number].slice(-1000) }
+      if (paused || performance.now() - lastSave >= SAVE_INTERVAL) flushSave()
+      else saveTimer ??= setTimeout(flushSave, SAVE_INTERVAL)
+    },
+    async items({ call, skill }) {
+      if (!Number.isInteger(call) || typeof skill !== 'string' || !Object.hasOwn(info.skills, skill)) return
+      await writing
+      const played = (await load()).filter(record => record.kind === 'round').map(record => record.data)
+      const value: Record<string, ItemStatus> = {}
+      for (const { item, state, due } of skillProgress(skill, info.replaced[skill], played))
+        if (info.skills[skill]!.includes(item)) value[item] = { state, due }
+      send({ type: 'result', call: call as number, value })
+    },
+    startRound() {
+      closeRound(false)
+      if (++rounds > MAX_ROUNDS) return
+      const data: Round = {
+        game: info.id, version: info.version, start: localTime(new Date()), seconds: 0, completed: false, ignored: false, answers: [],
+      }
+      playedSince = performance.now()
+      round = { ...base(), id: crypto.randomUUID(), kind: 'round', data }
+    },
+    answer({ answer }) {
+      if (!round || round.data.answers.length >= MAX_ANSWERS || answerProblem(answer, info.skills)) return
+      // Copies only the known fields: the message can carry anything else.
+      const { skill, item, correct, choices, given, task, counts } = answer as Answer
+      round.data.answers.push({
+        time: new Date().toISOString(), skill, item, correct, choices,
+        ...(given !== undefined && { given }), ...(task !== undefined && { task }), ...(counts !== undefined && { counts }),
+      })
+      storeRound()
+    },
+    endRound: () => closeRound(true),
+    paused: () => onPaused?.(),
+  }
+
+  return {
+    receive(message: unknown) {
+      if (isObject(message) && typeof message.type === 'string' && Object.hasOwn(handlers, message.type)) void handlers[message.type]!(message)
+    },
+    /** Resolves when the game has stopped and what it saved while stopping is stored. */
+    async pause() {
+      if (!paused) {
+        countTime()
+        paused = true
+        const answered = new Promise<void>(resolve => (onPaused = resolve))
+        send({ type: 'pause' })
+        await Promise.race([answered, new Promise(resolve => setTimeout(resolve, PAUSE_TIMEOUT))])
+      }
+      flushSave()
+      storeRound()
+      await writing
+    },
+    resume() {
+      if (!paused) return
+      paused = false
+      playedSince = performance.now()
+      send({ type: 'resume' })
+    },
+    async exit() {
+      await this.pause()
+      closeRound(false)
+      await writing
+    },
+  }
+}

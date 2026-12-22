@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game preview</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 380px; font: 14px/1.4 system-ui, sans-serif; background: #e9e9ef; }
+  .stage { display: grid; place-items: center; overflow: auto; }
+  iframe { border: 0; background: #1f2547; width: 100%; height: 100%; }
+  aside { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #fff; overflow: auto; }
+  aside div { display: flex; flex-wrap: wrap; gap: 6px; }
+  pre { margin: 0; white-space: pre-wrap; color: #b3261e; }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { padding: 4px 0; border-top: 1px solid #ddd; font-variant-numeric: tabular-nums; }
+  .round { font-weight: 700; background: #eef; padding: 4px 6px; }
+  .wrong { color: #b3261e; }
+</style>
+</head>
+<body>
+<div class="stage"><iframe id="game" title="Game"></iframe></div>
+<aside>
+  <div id="sizes"></div>
+  <div><button id="reload">Pack again</button><button id="clear">Delete all data</button></div>
+  <pre id="problems"></pre>
+  <strong>Reported answers, newest first</strong>
+  <ol id="log"></ol>
+</aside>
+<script type="module" src="./src/preview.ts"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The game inherits this policy, so this is the only page that allows inline scripts.
+     Keep this page small, and never insert text from games, profiles or imports as HTML. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; manifest-src 'self'; worker-src blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2547">
+<title>Berek</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="./src/player.css">
+</head>
+<body>
+<p id="message" role="status"></p>
+<button id="pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+<dialog id="menu" aria-labelledby="paused">
+  <h1 id="paused"></h1>
+  <button id="continue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span></span></button>
+  <a id="exit" href="./"></a>
+</dialog>
+<script type="module" src="./src/player.ts"></script>
+</body>
+</html>
