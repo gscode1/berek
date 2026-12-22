@@ -79,6 +79,7 @@ function itemProgress(item: string, rounds: { round: Round; answers: Round['answ
     item,
     state: known ? 'known' : recentMistakes >= RECENT_MISTAKES ? 'difficult' : 'learning',
     due: today >= (due ?? uncountedDue),
+    missed: mistakes.at(-1) ?? false,
     answers: rounds.reduce((sum, { answers }) => sum + answers.length, 0),
     recentMistakes,
     recentRounds: recent.length,

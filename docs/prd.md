@@ -247,6 +247,7 @@ interface Portal {
 interface ItemStatus {
   state: "difficult" | "learning" | "known";
   due: boolean;       // time to review it
+  missed: boolean;    // wrong in the last round that asked it
 }
 
 interface Answer {
@@ -306,7 +307,7 @@ Optional functions for what most learning games repeat. A function enters the ki
 
 - Start with a familiar item. With no history, start with the easiest items the game names.
 - At most half of the round is difficult items; then come due items.
-- Add new items only while fewer than 8 are unfinished, meaning seen but not yet known.
+- Add new items only while fewer than 8 need work now: difficult, due, or missed in their last round. An item answered correctly waits for its review day and holds nothing up, so a strong child moves on the same day.
 - Shuffle, and never ask the same item twice in a row.
 
 Both limits are configuration. Speech and the game loop stay in the monkey game until a second game needs them.

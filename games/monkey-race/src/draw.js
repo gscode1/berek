@@ -214,6 +214,18 @@ function shadow(l, s, wl) {
   cx.ellipse(X(l, s), Y(s), (wl * LW() * s) / 2, wl * LW() * s * 0.09, 0, 0, 7)
   cx.fill()
 }
+/** A picture to choose. Far away it is larger than the road allows, because a child has to recognise it at once. */
+function card(sp, l, s, wl, dy) {
+  const lane = Math.max(LW() * s, Math.min(130, CW * 0.29, CH * 0.24)),
+    x = clamp(X(0, s), lane * 1.5, CW - lane * 1.5) + l * lane,
+    w = wl * lane,
+    h = (w * sp.height) / sp.width
+  cx.fillStyle = '#1d234033'
+  cx.beginPath()
+  cx.ellipse(x, Y(s), lane / 2, lane * 0.09, 0, 0, 7)
+  cx.fill()
+  cx.drawImage(sp, x - w / 2, Y(s) + dy - h, w, h)
+}
 /** A strip of road from z1 to z2 between l1 and l2, with enough points for a smooth curve. */
 function ribbon(z1, z2, l1, l2, c) {
   const a = S(z1),
@@ -414,8 +426,7 @@ function draw(now) {
             const s = S(g.gate.z),
               on = g.lane === i - 1,
               pop = Math.min(1, g.t * 3)
-            shadow(i - 1, s, 0.95)
-            put(cardSpr(w), i - 1, s, (on ? 0.99 : 0.9) * pop, calm ? 0 : Math.sin(now / 200 + i * 2) * 3)
+            card(cardSpr(w), i - 1, s, (on ? 0.99 : 0.9) * pop, calm ? 0 : Math.sin(now / 200 + i * 2) * 3)
           },
         }),
       )

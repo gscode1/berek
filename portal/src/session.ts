@@ -119,8 +119,8 @@ export function createSession({ info, profile, language, send, put, load, onConn
       await writing
       const played = (await load()).filter(record => record.kind === 'round').map(record => record.data)
       const value: Record<string, ItemStatus> = {}
-      for (const { item, state, due } of skillProgress(skill, info.replaced[skill], played))
-        if (info.skills[skill]!.includes(item)) value[item] = { state, due }
+      for (const { item, state, due, missed } of skillProgress(skill, info.replaced[skill], played))
+        if (info.skills[skill]!.includes(item)) value[item] = { state, due, missed }
       send({ type: 'result', call: call as number, value })
     },
     startRound() {

@@ -51,7 +51,7 @@ function checkSkill(data: Record<string, unknown>, id: string, report: (text: st
   if (!isObject(data.items) || !Object.keys(data.items).length) return report('"items" must list at least one item')
   for (const [item, text] of Object.entries(data.items)) {
     if (!/^[a-z0-9.-]+$/.test(item)) report(`item id "${item}" may use only lowercase letters, digits, dots and hyphens`)
-    if (typeof text !== 'string' || !text.trim()) report(`item "${item}" needs a text for parents`)
+    if (!isText(text) && (typeof text !== 'string' || !text.trim())) report(`item "${item}" needs a text for parents`)
   }
   if (data.replaced === undefined) return
   if (!isObject(data.replaced)) return report('"replaced" must map old ids to new ones')

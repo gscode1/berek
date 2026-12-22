@@ -16,7 +16,7 @@ const TEXT = {
   pl: {
     title: 'Most z tabliczki mnożenia', go: 'Buduj!', next: 'Już wiem', again: 'Następny zwierzak', help: 'Kropki', ok: 'Gotowe', erase: 'Usuń',
     done: 'Udało się!', friend: 'Masz nowego przyjaciela za rzeką.', back: 'Twój przyjaciel znów jest po drugiej stronie!',
-    planks: count => `Deski od razu dobrze: ${count} z ${PARTS}.`, practise: 'Warto jeszcze popatrzeć:',
+    planks: count => `Dobrze za pierwszym razem: ${count} z ${PARTS}.`, practise: 'Warto powtórzyć:',
   },
 }
 
@@ -54,7 +54,7 @@ async function startRound() {
     index: 0,
     planks: Array(PARTS).fill(''),
     laid: 0, // parts of the bridge that have had their first question
-    repairs: new Map(), // missed question -> part with a rope
+    repairs: new Map(), // missed question -> parts with a rope
     returning: new Set(), // questions that retry() added to the queue
     tries: new Map(),
     missed: new Set(),
@@ -88,7 +88,8 @@ function dots([rows, columns], sums) {
     if (sums) inner += `<text x="${x(columns) + 26}" y="${y(row) + 7}" text-anchor="end" font-size="20" font-family="Baloo" font-weight="700" fill="${row === rows - 1 ? '#c0461d' : '#23364a'}">${(row + 1) * columns}</text>`
   }
   const width = x(columns) + (sums ? 32 : -6)
-  return `<svg viewBox="0 0 ${width} ${y(rows) - 6}" width="${width * 1.6}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`
+  const height = y(rows) - 6
+  return `<svg viewBox="0 0 ${width} ${height}" style="--ratio:${width / height}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`
 }
 
 function type(key) {
@@ -119,14 +120,14 @@ async function check() {
   })
 
   // Every planned question adds the next part. One that came back repairs its rope.
-  const rope = round.repairs.get(item)
-  const part = round.returning.delete(item) ? rope : round.laid++
+  const ropes = round.repairs.get(item) ?? []
+  const part = round.returning.delete(item) ? ropes[0] : round.laid++
   round.planks[part] = correct ? 'wood' : 'rope'
   if (correct) {
-    if (rope !== undefined) round.planks[rope] = 'wood'
+    for (const rope of ropes) round.planks[rope] = 'wood'
     round.repairs.delete(item)
   } else {
-    round.repairs.set(item, rope ?? part)
+    round.repairs.set(item, [...new Set([...ropes, part])])
     round.missed.add(item)
     const length = round.queue.length
     if (round.tries.get(item) < MAX_TRIES) retry(round.queue, round.index)
@@ -162,6 +163,7 @@ function finish() {
   const isNew = progress.crossed < ANIMALS
   const first = PARTS - round.missed.size
   scene.cross()
+  scene.cheer()
   sfx.win()
   show('end')
   $('result').textContent = `${isNew ? text.friend : text.back} ${text.planks(first)}`

@@ -21,11 +21,13 @@ export function PlayerEditor({ profile, onClose, onSaved }: { profile?: ProfileR
     <Dialog onClose={onClose}>
       <form onSubmit={save}>
         <h2>{profile ? t.editPlayer : t.addPlayer}</h2>
-        <fieldset class="pictures">
+        <fieldset>
           <legend>{t.picture}</legend>
-          {PICTURES.map(item => (
-            <button key={item} type="button" aria-pressed={item === picture} onClick={() => setPicture(item)}>{item}</button>
-          ))}
+          <div class="pictures">
+            {PICTURES.map(item => (
+              <button key={item} type="button" aria-pressed={item === picture} onClick={() => setPicture(item)}>{item}</button>
+            ))}
+          </div>
         </fieldset>
         <label>
           {t.nickname}

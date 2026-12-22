@@ -38,10 +38,10 @@ function plank(kind, index, count, fresh) {
   const y = (deck(x) + deck(x + width)) / 2
   const at = `transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"`
   if (kind === 'wood')
-    return `<g ${at}><g class="${fresh ? 'new-plank' : ''}"><rect x="1.500" y="-5" width="${width - 3}" height="17" rx="4" fill="#b9733a"/><path d="M8 1h${width - 16}M8 7h${width - 22}" stroke="#8a5024" stroke-width="2"/></g></g>`
+    return `<g ${at}><g class="${fresh ? 'new-plank' : ''}"><rect x="1.500" y="-8" width="${width - 3}" height="32" rx="6" fill="#8a5024"/><rect x="1.500" y="-8" width="${width - 3}" height="24" rx="6" fill="#d08a4a"/><path d="M9 0h${width - 20}M9 8h${width - 28}" stroke="#a9652f" stroke-width="2.500" stroke-linecap="round"/></g></g>`
   if (kind === 'rope')
-    return `<g ${at}><path d="M2 0L${width - 2} 12M2 12L${width - 2} 0M2 1h${width - 4}" stroke="#d9b36c" stroke-width="5" stroke-linecap="round"/></g>`
-  return `<g ${at}><rect x="4" y="-2" width="${width - 8}" height="11" rx="4" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="6 6" opacity=".8"/></g>`
+    return `<g ${at}><path d="M1-8h15l-6 9 7 6-8 9H1zM${width - 1}-8h-15l7 8-8 7 6 9h10z" fill="#8a5024"/><path d="M4 0L${width - 4} 14M4 14L${width - 4} 0" stroke="#ffe3a3" stroke-width="5" stroke-linecap="round"/></g>`
+  return `<g ${at}><rect x="4" y="-6" width="${width - 8}" height="26" rx="6" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="6 6" opacity=".8"/></g>`
 }
 
 /**
@@ -50,7 +50,7 @@ function plank(kind, index, count, fresh) {
  */
 export function createScene(element) {
   element.innerHTML = `<svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${LAND}
-    <g id="bridge"></g><g class="animal"><g id="walker"></g></g>${rope(70, 5)}</svg>`
+    <g id="bridge"></g><g class="animal"><g id="walker"></g><g id="sparks"></g></g>${rope(70, 5)}</svg>`
   const svg = element.firstElementChild
   const bridge = svg.querySelector('#bridge')
   const mover = svg.querySelector('.animal')
@@ -78,11 +78,27 @@ export function createScene(element) {
     draw(planks, walkerIndex, fresh = -1) {
       bridge.innerHTML = rope(-8, 7) + planks.map((kind, i) => plank(kind, i, planks.length, i === fresh)).join('')
       walker.innerHTML = animal(walkerIndex)
+      walker.classList.remove('joy')
+      svg.querySelector('#sparks').innerHTML = ''
     },
     /** Puts the animal on the last of `laid` parts, or on the near side before the first one. */
     stand(laid, count) {
       place(laid ? LEFT + ((laid - 0.5) * (RIGHT - LEFT)) / count : LEFT - 50)
     },
     cross: () => place(RIGHT + 58),
+    /** Stars fly up around the animal, which hops for joy. */
+    cheer() {
+      if (calm) return
+      const colours = ['#ffce5c', '#ff7b54', '#fff', '#8fd694']
+      svg.querySelector('#sparks').innerHTML = Array.from({ length: 14 }, (_, i) => {
+        const angle = Math.PI * (1.05 + (0.9 * i) / 13)
+        const far = 110 + (i % 3) * 45
+        return `<circle r="${7 + (i % 3) * 3}" cy="-50" fill="${colours[i % 4]}" class="spark" style="--x:${(Math.cos(angle) * far).toFixed(0)}px;--y:${(Math.sin(angle) * far).toFixed(0)}px"/>`
+      }).join('')
+      setTimeout(() => {
+        walker.classList.remove('hop')
+        walker.classList.add('joy')
+      }, 600)
+    },
   }
 }

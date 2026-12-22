@@ -127,14 +127,18 @@ function Results({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: 
   )
 }
 
-/** The wrong answer is an item id when it is one, and then parents see that item's text. */
-const commonMistakes = (skill: Skill, given: ItemProgress['given']) => given.slice(0, 2).map(([answer]) => skill.items[answer] ?? answer).join(', ')
+/** What parents see for an item. A wrong answer may also be something the child entered. */
+const itemText = (skill: Skill, item: string) => {
+  const text = skill.items[item] ?? item
+  return typeof text === 'string' ? text : localized(text)
+}
+const commonMistakes = (skill: Skill, given: ItemProgress['given']) => given.slice(0, 2).map(([answer]) => itemText(skill, answer)).join(', ')
 
 function HardItem({ skill, item, given, recentMistakes, recentRounds }: ItemProgress & { skill: Skill }) {
   const often = commonMistakes(skill, given)
   return (
     <li>
-      <strong>{skill.items[item] ?? item}</strong>
+      <strong>{itemText(skill, item)}</strong>
       <small>{localized(skill.title)}: {t.wrongIn(recentMistakes, recentRounds)}{often && <>; {t.oftenSays}: {often}</>}</small>
     </li>
   )
@@ -162,7 +166,7 @@ function SkillCard({ skill, progress }: { skill: Skill; progress: ItemProgress[]
           <tbody>
             {progress.toSorted((a, b) => order(a) - order(b) || b.recentMistakes - a.recentMistakes).map(item => (
               <tr key={item.item}>
-                <th scope="row">{skill.items[item.item] ?? item.item}</th>
+                <th scope="row">{itemText(skill, item.item)}</th>
                 <td><span class={`key ${item.state}`}>{t[item.state]}</span></td>
                 <td>{item.due && t.toReview}</td>
                 <td>{item.answers} {t.answers}{item.given.length > 0 && <small>{t.oftenSays}: {commonMistakes(skill, item.given)}</small>}</td>
@@ -233,6 +237,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
   const [merge, setMerge] = useState<Merge>()
   const [deleting, setDeleting] = useState(false)
   const [kept, setKept] = useState<boolean>()
+  const [refused, setRefused] = useState(false)
   if (kept === undefined) navigator.storage?.persisted?.().then(setKept, () => setKept(false))
 
   // Another tab may have played on since this page read the records.
@@ -247,7 +252,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
     setMerge(undefined)
     await putRecords(changed)
     await reload()
-    setMessage(t.imported(changed.length))
+    setMessage(t.imported)
   }
   const restore = async (file: File) => {
     const backup = readBackup(await file.text())
@@ -265,7 +270,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
       <h2>{t.data}</h2>
       <div class="card">
         <p style="margin-top:0">{t.dataText}</p>
-        <p>{kept ? t.protected : t.notProtected}</p>
+        <p role="status">{kept ? t.protected : refused ? t.protectRefused : t.notProtected}</p>
         <div class="row">
           <button onClick={download} disabled={!records.length}>{t.exportData}</button>
           <input type="file" accept="application/json,.json" hidden id="restore" onChange={event => {
@@ -274,7 +279,13 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
             if (file) void restore(file)
           }} />
           <button onClick={() => document.getElementById('restore')!.click()}>{t.importData}</button>
-          {!kept && <button onClick={async () => setKept(await navigator.storage?.persist?.() ?? false)}>{t.protect}</button>}
+          {!kept && !refused && (
+            <button onClick={async () => {
+              const done = await navigator.storage?.persist?.() ?? false
+              setKept(done)
+              setRefused(!done)
+            }}>{t.protect}</button>
+          )}
           <button class="danger" disabled={!records.length} onClick={() => setDeleting(true)}>{t.deleteAll}</button>
         </div>
         {message && <p role="status">{message}</p>}

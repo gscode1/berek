@@ -104,7 +104,7 @@ A real game also shows the right answer after a mistake. `games/times-table-brid
 
 - **Connecting:** `await connect()` comes first. The portal shows the game once it has connected.
 - **Items:** use the ids from `skills/<skill>.json`. `items()` returns only those the child has answered
-  before, each as `{ state, due }`. `given` is another item's id, or what the child entered.
+  before, each as `{ state, due, missed }`. `given` is another item's id, or what the child entered.
 - **Mistakes in calls:** in `npm run dev` a wrong call shows a red message and throws. On the built site it
   is ignored, so play a whole round in the preview and read the list of answers.
 - **Pause:** stop sound and movement in `onPause`, go on in `onResume`. Keep the top right 64×64 px free.

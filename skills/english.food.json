@@ -1,5 +1,10 @@
 {
   "title": { "en": "English: food and drink", "pl": "Angielski: jedzenie i picie" },
   "language": "en",
-  "items": { "apple": "apple", "banana": "banana", "milk": "milk", "water": "water" }
+  "items": {
+    "apple": { "en": "apple", "pl": "apple (jabłko)" },
+    "banana": { "en": "banana", "pl": "banana (banan)" },
+    "milk": { "en": "milk", "pl": "milk (mleko)" },
+    "water": { "en": "water", "pl": "water (woda)" }
+  }
 }

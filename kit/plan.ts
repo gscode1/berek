@@ -5,7 +5,7 @@ export interface PlanOptions {
   size?: number
   /** Largest part of the round given to difficult items. */
   difficultShare?: number
-  /** New items are added only while fewer than this many are seen but not yet known. */
+  /** New items are added only while fewer than this many still need work now. */
   maxUnfinished?: number
   random?: () => number
 }
@@ -44,8 +44,9 @@ export function plan(items: readonly string[], status: Record<string, ItemStatus
   }
 
   add(mixed(item => is(item, 'difficult')), Math.floor(size * difficultShare))
-  add(mixed(item => !is(item, 'difficult') && status[item]?.due === true))
-  const unfinished = items.filter(item => status[item] && !is(item, 'known')).length
+  add(mixed(item => !is(item, 'difficult') && (status[item]?.due || status[item]?.missed) === true))
+  // An item answered correctly has to wait for its review day. It must not hold up a child who is ready for more.
+  const unfinished = items.filter(item => is(item, 'difficult') || (is(item, 'learning') && (status[item]!.due || status[item]!.missed))).length
   const newInFirst = status[first] ? 0 : 1
   add(items.filter(item => !status[item]), maxUnfinished - unfinished - newInFirst)
   add(learning)

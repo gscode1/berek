@@ -7,8 +7,8 @@ export interface Skill {
   title: Text
   /** Language being learned, for a vocabulary skill. */
   language?: string
-  /** What parents see for each item id. */
-  items: Record<string, string>
+  /** What parents see for each item id, the same in every language or one text for each. */
+  items: Record<string, string | Text>
   /** Ids that proved wrong, and the ids to use instead. */
   replaced?: Record<string, string>
 }

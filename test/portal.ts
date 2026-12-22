@@ -147,7 +147,7 @@ async function run(type: BrowserType, built: string) {
   await page.getByText('newer version of Berek').waitFor()
   assert.equal((await records(page)).length, 0)
   await choose('backup.json', fs.readFileSync(backup))
-  await page.getByText(`Restored: ${before.length}`).waitFor()
+  await page.getByText('The backup is restored').waitFor()
   assert.deepEqual(await records(page), before)
   log('a backup restores a deleted player, and damaged files change nothing')
 

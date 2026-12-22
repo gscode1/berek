@@ -4,8 +4,8 @@ import { plan, retry } from '../kit/plan.ts'
 import type { ItemStatus } from '../sdk/protocol.ts'
 
 const items = Array.from({ length: 30 }, (_, i) => `i${i}`)
-const status = (states: Record<string, [ItemStatus['state'], boolean?]>) =>
-  Object.fromEntries(Object.entries(states).map(([item, [state, due = false]]) => [item, { state, due }]))
+const status = (states: Record<string, [ItemStatus['state'], due?: boolean, missed?: boolean]>) =>
+  Object.fromEntries(Object.entries(states).map(([item, [state, due = false, missed = false]]) => [item, { state, due, missed }]))
 const times = (list: string[], item: string) => list.filter(other => other === item).length
 const repeats = (list: string[]) => list.filter((item, i) => item === list[i - 1]).length
 /** Checks a rule against many random rounds. */
@@ -28,6 +28,12 @@ test('a round starts with a known item and is at most half difficult', () => man
   assert.ok(round.filter(item => Object.hasOwn(difficult, item)).length <= 5)
   assert.ok(!round.some(item => !['i20', 'i21', 'i22'].includes(item) && !Object.hasOwn(difficult, item)), 'no new items while nine are unfinished')
   assert.equal(repeats(round), 0)
+}))
+
+test('correct answers from today do not hold up new items, but missed ones do', () => many(() => {
+  const eight = (missed: boolean) => status(Object.fromEntries(items.slice(0, 8).map(item => [item, ['learning', false, missed]])))
+  assert.equal(new Set(plan(items, eight(false)).filter(item => items.indexOf(item) >= 8)).size, 8)
+  assert.ok(plan(items, eight(true)).every(item => items.indexOf(item) < 8))
 }))
 
 test('due items come before new ones', () => many(() => {

@@ -127,7 +127,14 @@ function buy(k, id) {
     key = k + ':' + id,
     own = player.owned.includes(key)
   if (!own && player.coins < it.c) {
-    $('smsg').textContent = `Brakuje jeszcze ${it.c - player.coins} monet. Wygraj je w wyścigu!`
+    const missing = `Brakuje monet: ${it.c - player.coins}`
+    $('smsg').textContent = `${missing}. Wygraj je w wyścigu!`
+    // Next to the finger too, because the message above may be scrolled away.
+    const button = $('i-' + k).querySelector(`[data-i="${id}"]`)
+    button.querySelector('.tag').textContent = missing
+    button.classList.remove('poor')
+    void button.offsetWidth
+    button.classList.add('poor')
     sounds.bonk()
     return
   }

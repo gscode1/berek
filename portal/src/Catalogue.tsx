@@ -57,7 +57,7 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
       <main>
         {hint && (
           <aside class="hint">
-            <p>{t.install}</p>
+            <details><summary>{t.install}</summary><p>{t.installHow}</p></details>
             <button onClick={() => { device.set('install-hint', 'seen'); setHint(false) }}>{t.close}</button>
           </aside>
         )}

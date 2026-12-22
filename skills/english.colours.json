@@ -1,5 +1,10 @@
 {
   "title": { "en": "English: colours", "pl": "Angielski: kolory" },
   "language": "en",
-  "items": { "red": "red", "yellow": "yellow", "green": "green", "blue": "blue" }
+  "items": {
+    "red": { "en": "red", "pl": "red (czerwony)" },
+    "yellow": { "en": "yellow", "pl": "yellow (żółty)" },
+    "green": { "en": "green", "pl": "green (zielony)" },
+    "blue": { "en": "blue", "pl": "blue (niebieski)" }
+  }
 }

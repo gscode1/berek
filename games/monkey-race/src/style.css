@@ -532,6 +532,23 @@ svg {
   height: 22px;
   width: 22px;
 }
+#end .btns {
+  position: sticky; /* a child must see how to go on, also on a low screen */
+  bottom: 0;
+  z-index: 1;
+}
+.poor {
+  animation: shake 0.4s;
+}
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
 #end h1 {
   font-size: clamp(38px, 9vw, 56px);
 }
@@ -594,6 +611,17 @@ svg {
   #word svg {
     width: 32px;
     height: 32px;
+  }
+  /* Below the kart, so it does not hide the pictures. */
+  #tip {
+    position: fixed;
+    bottom: 6px;
+    left: 50%;
+    translate: -50%;
+    width: max-content;
+  }
+  #end .winner {
+    display: none;
   }
   #learn {
     top: 46%;

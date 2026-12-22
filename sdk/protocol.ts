@@ -25,6 +25,8 @@ export interface ItemStatus {
   state: 'difficult' | 'learning' | 'known'
   /** Time to review it. */
   due: boolean
+  /** The child got it wrong in the last round that asked it. */
+  missed: boolean
 }
 
 export type GameMessage =

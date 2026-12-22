@@ -41,7 +41,7 @@ async function device(browser: Browser, records: object[]): Promise<Page> {
   // Restoring a backup is the way a parent brings data in, too.
   await openParents(page)
   await page.locator('#restore').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 1, records })) })
-  await page.getByText(`Restored: ${records.length}`).waitFor()
+  await page.getByText('The backup is restored').waitFor()
   return page
 }
 
