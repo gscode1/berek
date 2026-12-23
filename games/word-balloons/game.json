@@ -1,0 +1,30 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Word balloons",
+    "pl": "Słowa na balonach"
+  },
+  "description": {
+    "en": "Match English words with pictures and make the balloons fly.",
+    "pl": "Dopasuj angielskie słowa do obrazków i spraw, by balony poleciały."
+  },
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "ages": [
+    6,
+    10
+  ],
+  "skills": [
+    "english.colours",
+    "english.food",
+    "english.numbers"
+  ],
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}

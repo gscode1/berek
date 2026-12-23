@@ -1,10 +1,16 @@
 {
-  "title": { "en": "English: colours", "pl": "Angielski: kolory" },
+  "title": {"en": "English: colours", "pl": "Angielski: kolory"},
   "language": "en",
   "items": {
-    "red": { "en": "red", "pl": "red (czerwony)" },
-    "yellow": { "en": "yellow", "pl": "yellow (żółty)" },
-    "green": { "en": "green", "pl": "green (zielony)" },
-    "blue": { "en": "blue", "pl": "blue (niebieski)" }
+    "red": {"en": "red", "pl": "red (czerwony)"},
+    "yellow": {"en": "yellow", "pl": "yellow (żółty)"},
+    "green": {"en": "green", "pl": "green (zielony)"},
+    "blue": {"en": "blue", "pl": "blue (niebieski)"},
+    "black": {"en": "black", "pl": "black (czarny)"},
+    "white": {"en": "white", "pl": "white (biały)"},
+    "orange": {"en": "orange", "pl": "orange (pomarańczowy)"},
+    "pink": {"en": "pink", "pl": "pink (różowy)"},
+    "brown": {"en": "brown", "pl": "brown (brązowy)"},
+    "purple": {"en": "purple", "pl": "purple (fioletowy)"}
   }
 }

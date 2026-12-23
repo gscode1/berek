@@ -1,10 +1,16 @@
 {
-  "title": { "en": "English: numbers", "pl": "Angielski: liczby" },
+  "title": {"en": "English: numbers", "pl": "Angielski: liczby"},
   "language": "en",
   "items": {
-    "two": { "en": "two", "pl": "two (dwa)" },
-    "three": { "en": "three", "pl": "three (trzy)" },
-    "four": { "en": "four", "pl": "four (cztery)" },
-    "five": { "en": "five", "pl": "five (pięć)" }
+    "one": {"en": "one", "pl": "one (jeden)"},
+    "two": {"en": "two", "pl": "two (dwa)"},
+    "three": {"en": "three", "pl": "three (trzy)"},
+    "four": {"en": "four", "pl": "four (cztery)"},
+    "five": {"en": "five", "pl": "five (pięć)"},
+    "six": {"en": "six", "pl": "six (sześć)"},
+    "seven": {"en": "seven", "pl": "seven (siedem)"},
+    "eight": {"en": "eight", "pl": "eight (osiem)"},
+    "nine": {"en": "nine", "pl": "nine (dziewięć)"},
+    "ten": {"en": "ten", "pl": "ten (dziesięć)"}
   }
 }
