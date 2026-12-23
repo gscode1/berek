@@ -1,0 +1,24 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Mouse maze",
+    "pl": "Labirynt myszki"
+  },
+  "description": {
+    "en": "Lead the mouse through the maze to the cheese. The mazes grow with you.",
+    "pl": "Przeprowadź myszkę przez labirynt do sera. Labirynty rosną razem z tobą."
+  },
+  "languages": [],
+  "ages": [
+    4,
+    12
+  ],
+  "skills": [],
+  "subject": "logic",
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
