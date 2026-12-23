@@ -10,7 +10,7 @@ Berek is an open, self-hosted shelf of games for the children of one family. Typ
 - `games/<id>/` and `skills/` content; games import only `sdk`, `kit` and their own files
 - `portal/` catalogue, player and parent area (Preact); `portal/src/session.ts` checks every message from a game
 - `contract/` checks for games, catalogues and languages, shared by the tools, the server and the portal
-- `server/` family server: password, devices, records, added games (Hono, SQLite); `portal/src/sync.ts` is its client
+- `server/` family server: PIN, devices, records, added games (Hono, SQLite); `portal/src/sync.ts` is its client
 - `tools/` packer, validator, build and dev server, run by Node without compiling
 - `test/*.test.ts` unit tests; `test/portal.ts`, `test/sync.ts` and `test/games.ts` the whole portal in real browsers
 

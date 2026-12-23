@@ -13,17 +13,21 @@ npm run build     # writes dist/
 npm run server
 ```
 
-1. The log shows a **setup code**. Open Berek, enter the code and choose the parent password. This device is now connected.
-2. On every other device, open the same address once and enter the password, or a code from "For parents".
-   After that, children play without a password.
+1. Open Berek and choose the **parent PIN**, at least 4 digits. This device is now connected. Do it soon: until then, anyone who
+   can open the address can choose it.
+2. On every other device, open the same address once and enter the PIN, or a code from "For parents".
+   After that, children play without a PIN.
 
 | Variable | Meaning |
 |---|---|
 | `DATABASE` | The SQLite file, `berek.sqlite` if not set |
 | `PORT` | 8080 if not set |
 | `SITE` | Folder of the built site, `dist` if not set |
+| `SETUP_CODE` | `on` asks for a code from the log on the first visit; off if not set |
 
-- **Forgotten password:** `npm run server -- reset` prints a new setup code. Open Berek with `#reset` at the end of the address.
+- **On the internet:** set `SETUP_CODE=on` before the first start, so that choosing the PIN needs a code from the server's log.
+  Choose a long PIN.
+- **Forgotten PIN:** `npm run server -- reset` prints a new setup code. Open Berek with `#reset` at the end of the address.
   Use the same `DATABASE` as the running server.
 - **Backup:** `sqlite3 berek.sqlite ".backup copy.sqlite"`, not a copy of the open file.
 - **Who can see what:** anyone who can open the address can load the site and its games, but no players, results or saved
@@ -38,7 +42,7 @@ docker run -p 8080:8080 -v berek-data:/data berek
 ```
 
 **Demo without a server:** the contents of `dist/` also work on any HTTPS web host, below any path. Then everything stays
-in one browser, and there is no password and no daily limit. If your host lets you choose, send `sw.js`,
+in one browser, and there is no PIN and no daily limit. If your host lets you choose, send `sw.js`,
 `catalogue.json` and the HTML pages with `Cache-Control: no-cache`.
 
 ## Choosing games

@@ -1,6 +1,6 @@
 // The family server.
 //   node server/main.ts          serves the built site and its API
-//   node server/main.ts reset    prints a code for choosing a new password
+//   node server/main.ts reset    prints a code for choosing a new PIN
 // Settings come from the environment, see docs/self-hosting.md.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,7 +11,9 @@ import { createApp } from './app.ts'
 import { openLibrary } from './library.ts'
 import { openStore } from './store.ts'
 
-const { DATABASE = 'berek.sqlite', PORT = '8080', SITE = 'dist' } = process.env
+const { DATABASE = 'berek.sqlite', PORT = '8080', SITE = 'dist', SETUP_CODE } = process.env
+// For a server that strangers can reach: only somebody who can read the log may choose the first PIN.
+const setupCode = SETUP_CODE === 'on'
 const store = openStore(DATABASE)
 const newCode = () => store.createCode('setup').match(/.{5}/g)!.join('-')
 
@@ -26,7 +28,7 @@ if (command === 'reset') {
   const catalogue = path.join(SITE, 'catalogue.json')
   if (!fs.existsSync(catalogue)) throw new Error(`there is no built site in ${SITE}; run "npm run build", or name its folder in SITE`)
   const library = openLibrary(store, () => JSON.parse(fs.readFileSync(catalogue, 'utf8')))
-  const app = createApp(store, library)
+  const app = createApp(store, library, { setupCode })
   const server = new Hono()
   server.route('/api', app)
   server.use(async (c, next) => {
@@ -45,7 +47,7 @@ if (command === 'reset') {
   server.use(serveStatic({ root: path.relative(process.cwd(), SITE) || '.' }))
   const running = serve({ fetch: server.fetch, port: Number(PORT) }, ({ port }) => {
     console.log(`listening on port ${port}`)
-    if (!store.isSetUp()) console.log(`Open Berek and enter this setup code: ${newCode()}`)
+    if (!store.isSetUp()) console.log(setupCode ? `Open Berek and enter this setup code: ${newCode()}` : 'Open Berek and choose the parent PIN')
   })
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => running.close(() => store.close()))
 }

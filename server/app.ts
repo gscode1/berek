@@ -1,5 +1,5 @@
 // The HTTP interface of the family server. A device token can play and sync. What a parent decides needs a
-// parent token as well, which the password gives for a short time.
+// parent token as well, which the password, a PIN, gives for a short time.
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -11,7 +11,7 @@ const MAX_SYNC = 6_000_000 // several saved games of 1 MB
 const MAX_OWN_GAME = 8_000_000 // the server says itself that 5 MB is the limit
 const MAX_BODY = 10_000 // of all other requests, which anyone can send
 const MAX_RECORDS = 1000
-const MIN_PASSWORD = 8
+const PIN = /^\d{4,20}$/ // short, because a family types it often; the pause after wrong tries protects it
 const TRIES = 10 // wrong passwords in TRIES_TIME, for each device and for all strangers together
 const TRIES_TIME = 15 * 60_000
 
@@ -42,7 +42,7 @@ function readChanges(value: unknown) {
   return { since: since as number, records, deleted: deleted as string[], parent: textOf(value.parent) }
 }
 
-export function createApp(store: Store, library: Library, { clock = Date.now } = {}) {
+export function createApp(store: Store, library: Library, { clock = Date.now, setupCode = false } = {}) {
   const app = new Hono()
   app.use(async (c, next) => {
     await next()
@@ -73,13 +73,14 @@ export function createApp(store: Store, library: Library, { clock = Date.now } =
   }
   const refuse = (c: Context, why: 'wrong' | 'wait') => c.json({ error: why }, why === 'wait' ? 429 : 403)
 
-  app.get('/status', c => c.json({ setUp: store.isSetUp() }))
+  app.get('/status', c => c.json({ setUp: store.isSetUp(), setupCode }))
 
-  /** The first password, or a new one after `node server/main.ts reset`. Also connects this device. */
+  /** The first password, or a new one with a code from `node server/main.ts reset`. Also connects this device. */
   app.post('/setup', small, async c => {
     const { code, password, name } = await body(c)
-    if (textOf(password).length < MIN_PASSWORD) return c.json({ error: 'short' }, 400)
-    if (!store.useCode('setup', textOf(code))) return refuse(c, 'wrong')
+    if (!PIN.test(textOf(password))) return c.json({ error: 'pin' }, 400)
+    const open = !setupCode && !store.isSetUp()
+    if (!open && !store.useCode('setup', textOf(code))) return refuse(c, 'wrong')
     store.setPassword(textOf(password))
     const token = store.addDevice(nameOf(name))
     return c.json({ token, parent: store.addParent(store.device(token)!) })
@@ -136,7 +137,7 @@ export function createApp(store: Store, library: Library, { clock = Date.now } =
   parents.post('/code', c => c.json({ code: store.createCode('connect') }))
   parents.post('/password', small, async c => {
     const password = textOf((await body(c)).password)
-    if (password.length < MIN_PASSWORD) return c.json({ error: 'short' }, 400)
+    if (!PIN.test(password)) return c.json({ error: 'pin' }, 400)
     store.setPassword(password)
     return c.json({ parent: store.addParent(c.get('device')) })
   })

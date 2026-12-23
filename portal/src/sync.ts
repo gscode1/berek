@@ -55,8 +55,11 @@ function forget() {
   device.remove('seen')
 }
 
-/** Whether a parent has chosen a password. */
-export const isSetUp = async () => (await request('GET', 'status')).setUp === true
+/** Whether a parent has chosen a PIN, and whether choosing the first one needs a code from the log. */
+export async function serverStatus() {
+  const { setUp, setupCode } = await request('GET', 'status')
+  return { setUp: setUp === true, setupCode: setupCode === true }
+}
 export async function setUp(code: string, password: string, name: string) {
   const data = await request('POST', 'setup', { code, password, name })
   await join(data.token)

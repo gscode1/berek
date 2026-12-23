@@ -5,7 +5,7 @@ import { openLibrary } from '../server/library.ts'
 import { openStore } from '../server/store.ts'
 
 const SITE = { name: 'Home', languages: ['en'], games: [], skills: {} }
-const PASSWORD = 'correct horse'
+const PASSWORD = '2468'
 const child = '11111111-2222-3333-4444-555555555555'
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString()
 const profile = (minute: number, nickname = 'A', id = child) => ({ id, profile: id, kind: 'profile', updated: at(minute), data: { nickname } })
@@ -29,9 +29,20 @@ async function start() {
   return { store, call, first, connect, unlock, send, sync, pass: (milliseconds: number) => (time += milliseconds) }
 }
 
-test('only the code from the log can choose the password, once', async () => {
+test('without a setup code, the first PIN can be chosen once', async () => {
   const store = openStore(':memory:')
   const app = createApp(store, openLibrary(store, () => SITE))
+  const setUp = async (password: string, code?: string) => (await app.request('/setup', { method: 'POST', body: JSON.stringify({ code, password }) })).status
+  for (const wrong of ['', '123', 'abcd', '12 34']) assert.equal(await setUp(wrong), 400)
+  assert.equal(await setUp(PASSWORD), 200)
+  assert.equal(await setUp('9999'), 403, 'a second time needs a code')
+  assert.ok(store.isPassword(PASSWORD))
+  assert.equal(await setUp('9999', store.createCode('setup')), 200)
+})
+
+test('with a setup code, only the code from the log can choose the PIN, once', async () => {
+  const store = openStore(':memory:')
+  const app = createApp(store, openLibrary(store, () => SITE), { setupCode: true })
   const setUp = async (code: string, password = PASSWORD) => (await app.request('/setup', { method: 'POST', body: JSON.stringify({ code, password }) })).status
   const isSetUp = async () => ((await (await app.request('/status')).json()) as any).setUp
   const old = store.createCode('setup')
@@ -48,9 +59,9 @@ test('only the code from the log can choose the password, once', async () => {
 
 test('a forgotten password is replaced, and devices stay connected', async () => {
   const { store, call, first, send } = await start()
-  assert.equal((await call('POST', '/setup', { code: store.createCode('setup'), password: 'another one' })).status, 200)
+  assert.equal((await call('POST', '/setup', { code: store.createCode('setup'), password: '13579' })).status, 200)
   assert.equal((await call('POST', '/parent', { password: PASSWORD }, first.token)).status, 403)
-  assert.equal((await call('POST', '/parent', { password: 'another one' }, first.token)).status, 200)
+  assert.equal((await call('POST', '/parent', { password: '13579' }, first.token)).status, 200)
   assert.equal((await call('GET', '/parents/devices', undefined, first.parent)).status, 403, 'the old parent session has ended')
   assert.equal((await send(first.token)).status, 200)
 })
@@ -73,7 +84,7 @@ test('a device connects with the password or a code, and can be removed', async 
 
 test('passwords cannot be guessed, and strangers cannot lock out a connected device', async () => {
   const { call, first, pass } = await start()
-  for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/connect', { password: `wrong ${i}` })).status, 403)
+  for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/connect', { password: `${1000 + i}` })).status, 403)
   assert.equal((await call('POST', '/connect', { password: PASSWORD })).status, 429)
   assert.equal((await call('POST', '/parent', { password: PASSWORD }, first.token)).status, 200)
   assert.equal((await call('POST', '/parent', { password: PASSWORD })).status, 401, 'only on a connected device')

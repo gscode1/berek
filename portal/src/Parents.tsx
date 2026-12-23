@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { createBackup, joinProfiles, mergeBackup, readBackup, renewIds } from './backup.ts'
 import type { Merge } from './backup.ts'
 import { Confirm, Dialog } from './Dialog.tsx'
-import { DailyLimit, Devices, PasswordForm } from './Family.tsx'
+import { DailyLimit, Devices, PinForm } from './Family.tsx'
 import { Games } from './Games.tsx'
 import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
@@ -23,7 +23,7 @@ export function ParentArea(props: PageProps) {
   return (
     <main class="parents gate">
       <header><h1>{t.parents}</h1><a class="quiet" href="#">{t.back}</a></header>
-      <PasswordForm onPass={() => setOpen(true)} />
+      <PinForm onPass={() => setOpen(true)} />
     </main>
   )
 }

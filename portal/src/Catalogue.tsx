@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Dialog } from './Dialog.tsx'
-import { PasswordForm, TimeLeft } from './Family.tsx'
+import { PinForm, TimeLeft } from './Family.tsx'
 import { limitOf } from './limit.ts'
 import type { PageProps } from './main.tsx'
 import { removeOffline, savedGames, saveOffline } from './packages.ts'
@@ -148,9 +148,9 @@ function PlayerPicker({ profiles, locked, current, onClose, reload }: {
   if (asking) return (
     <Dialog onClose={onClose}>
       <h2>{t.whoPlays}</h2>
-      <PasswordForm text={t.switchNeedsPassword} onPass={() => { lock(); setAsking(false) }}>
+      <PinForm text={t.switchNeedsPin} onPass={() => { lock(); setAsking(false) }}>
         <button type="button" class="quiet" onClick={onClose}>{t.close}</button>
-      </PasswordForm>
+      </PinForm>
     </Dialog>
   )
   if (adding) return <PlayerEditor onClose={onClose} onSaved={done} />

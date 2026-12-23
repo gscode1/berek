@@ -6,7 +6,7 @@ import { chromium, webkit } from 'playwright'
 import type { Browser, Page } from 'playwright'
 import { PASSWORD, startFamily } from './family.ts'
 
-const { site, url, setupCode, resetCode, stop } = await startFamily(8141)
+const { site, url, setupCode, resetCode, stop } = await startFamily(8141, { SETUP_CODE: 'on' })
 
 const time = () => new Date().toISOString()
 const localDay = () => {
@@ -41,7 +41,7 @@ async function open(browser: Browser): Promise<Page> {
 }
 async function openParents(page: Page) {
   await page.getByRole('link', { name: 'For parents' }).click()
-  await page.getByLabel('Parent password').fill(PASSWORD)
+  await page.getByLabel('Parent PIN').fill(PASSWORD)
   await page.getByRole('button', { name: 'Open' }).click()
   await synced(page)
 }
@@ -71,7 +71,7 @@ try {
   const [tablet, phone] = await Promise.all(browsers.map(open)) as [Page, Page]
   await tablet.goto(`${url}player.html?game=lantern-night`)
   await tablet.getByLabel('Setup code').fill('WRONG-WRONG')
-  await tablet.getByLabel('New parent password').fill(PASSWORD)
+  await tablet.getByLabel('New parent PIN').fill(PASSWORD)
   await tablet.getByLabel('Name of this device').fill('Tablet')
   await tablet.getByRole('button', { name: 'Start' }).click()
   await tablet.getByText('wrong or too old').waitFor()
@@ -84,10 +84,10 @@ try {
   await tablet.getByRole('button', { name: 'Connect another device' }).click()
   const code = (await tablet.locator('.ask').textContent())!
   await phone.reload()
-  await phone.getByLabel('Parent password').fill('not this one')
+  await phone.getByLabel('Parent PIN').fill('1111')
   await phone.getByLabel('Name of this device').fill('Phone')
   await phone.getByRole('button', { name: 'Connect' }).click()
-  await phone.getByText('This password is wrong').waitFor()
+  await phone.getByText('This PIN is wrong').waitFor()
   await phone.getByRole('button', { name: 'Use a code instead' }).click()
   await phone.getByLabel('Code from another device').fill(code)
   await phone.getByRole('button', { name: 'Connect' }).click()
@@ -156,10 +156,10 @@ try {
   assert.deepEqual(cheat, [403, 403, 403])
   await tablet.getByRole('link', { name: 'All games' }).click()
   await tablet.getByRole('button', { name: 'Who is playing?' }).click()
-  await tablet.getByRole('dialog').getByLabel('Parent password').waitFor()
+  await tablet.getByRole('dialog').getByLabel('Parent PIN').waitFor()
   assert.equal(await tablet.getByRole('button', { name: 'New player' }).count(), 0)
   await tablet.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
-  log('a connected device cannot change the limit, and changing the player needs the password')
+  log('a connected device cannot change the limit, and changing the player needs the PIN')
 
   await syncNow(phone)
   await phone.getByRole('button', { name: '15 more minutes today' }).click()
@@ -202,10 +202,10 @@ try {
   await phone.goto(`${url}#reset`)
   await phone.reload()
   await phone.getByLabel('Setup code').fill(reset)
-  await phone.getByLabel('New parent password').fill('another password')
+  await phone.getByLabel('New parent PIN').fill('13579')
   await phone.getByRole('button', { name: 'Start' }).click()
   await phone.locator('.game').first().waitFor()
-  log('a forgotten password is replaced with a code from the command line')
+  log('a forgotten PIN is replaced with a code from the command line')
 } catch (error) {
   failure = error
   console.error('✗', error)

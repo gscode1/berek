@@ -121,7 +121,7 @@ test('a catalogue cannot deliver something else, or from somewhere else', async 
 test('only a parent changes the games, and a stranger does not see them', async () => {
   const { store, library } = start()
   const app = createApp(store, library)
-  store.setPassword('correct horse')
+  store.setPassword('2468')
   const device = store.addDevice('Tablet')
   const parent = store.addParent(store.device(device)!)
   const call = async (method: string, address: string, token: string, body?: object) => {

@@ -5,7 +5,7 @@ Berek is Polish for the playground game of tag. It is an open-source, self-hoste
 Status, 2026-12-23:
 
 - **Built:** versions 1.0 and 1.1. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
-- **Partly built:** version 3, the family server. Steps 9 to 11 of section 12 are done: any HTML game, playing time, a language for each child, the parent password, connected devices, daily limits, and choosing games in the browser. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
+- **Partly built:** version 3, the family server. Steps 9 to 11 of section 12 are done: any HTML game, playing time, a language for each child, the parent PIN, connected devices, daily limits, and choosing games in the browser. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
 
 ## 1. Summary
 
@@ -43,7 +43,7 @@ There is no analytics, so success is judged by a test with 5-10 families and by 
 
 | Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3: family server | Later |
 |---|---|---|---|---|
-| Two polished games: maths and monkey race | `create-game` skill and documentation | Accounts, replaced in version 3 | Parent password, connected devices (done) | Live multiplayer |
+| Two polished games: maths and monkey race | `create-game` skill and documentation | Accounts, replaced in version 3 | Parent PIN, connected devices (done) | Live multiplayer |
 | Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game (done), daily limits (done) | Classes and teachers |
 | Several child profiles per device | Self-hosting with own games and skills | | Adding games in the browser: own files and catalogues | Skills from other catalogues |
 | Saved games, item states and reviews | 1-2 more games made by us | | One-file games, a language for each child | |
@@ -59,7 +59,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 ### Playing (1.0)
 
-- **R1.** On a connected device, a game starts without a password or any form.
+- **R1.** On a connected device, a game starts without a PIN or any form.
 - **R2.** A device can have several child profiles, each a nickname and a picture. They are only on the family's devices and server, and in backups a parent exports.
 - **R3.** A game can save its state at any time and continue from it.
 - **R4.** The portal and any game marked "Save for offline" work without a connection. Updates apply the next time a game is opened, never during play.
@@ -71,7 +71,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 - **R7.** Common wrong answers and recent rounds. Playing time is R22 and R27.
 - **R8.** A round can be marked "not my child". It is then ignored but not deleted.
 - **R9.** Export, import and delete all data.
-- **R10.** The parent area needs the parent password (R20). The demo without a server has a simple adult check instead, which is not a security feature.
+- **R10.** The parent area needs the parent PIN (R20). The demo without a server has a simple adult check instead, which is not a security feature.
 - **R11.** The portal explains that the browser may clear data, asks for persistent storage, and suggests backups and installing to the home screen. On iPhone and iPad the installed app may start with empty data, so the portal suggests installing before the first profile is created. If data already exists, it guides the parent through export, install and import.
 
 ### Contributing (commands in 1.0, skill in 1.1)
@@ -83,7 +83,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 - **R14.** One command builds the whole site as static files that run on any HTTPS web host, without special headers.
 - **R15.** The host lists content folders in one settings file. Each folder can hold `games/` and `skills/`: ours, their own, or both. The file and their folders live outside our code, so updating needs no fork.
-- **R16.** The only settings, in `site.json`, are site name, interface languages, content folders, and an id for publishing a catalogue. The server has three settings of its own: database file, port and folder of the site.
+- **R16.** The only settings, in `site.json`, are site name, interface languages, content folders, and an id for publishing a catalogue. The server has four settings of its own: database file, port, folder of the site, and whether the first visit needs a setup code.
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
@@ -93,16 +93,16 @@ All of these are built. Where they differ from the requirements above, these rep
 
 **Setup and devices**
 
-- **R19.** One container and one data folder serve one family. The first visit asks for a setup code from the server's log and lets the parent choose a password. For a forgotten password, a command prints a new setup code.
-- **R20.** A device is connected once, with the password or a short code from the parent area. After that children play without logging in. A connected device can only play, read the library and sync. Everything a parent decides needs the password: games, limits, deleting players and connecting devices. A parent session ends when the parent leaves the parent area, or after 15 minutes without use. It needs a connection to the server; playing does not.
+- **R19.** One container and one data folder serve one family. On the first visit the parent chooses a PIN of at least 4 digits. A server that strangers can reach can also ask for a setup code from its log (`SETUP_CODE=on`). For a forgotten PIN, a command prints a setup code.
+- **R20.** A device is connected once, with the PIN or a short code from the parent area. After that children play without logging in. A connected device can only play, read the library and sync. Everything a parent decides needs the PIN: games, limits, deleting players and connecting devices. A parent session ends when the parent leaves the parent area, or after 15 minutes without use. It needs a connection to the server; playing does not.
 - **R21.** Berek needs HTTPS and says so clearly when it is missing, instead of failing in part.
 
 **Playing time**
 
 - **R22.** Berek itself measures playing time, for every game and for each child, while the game is visible and not paused.
 - **R23.** A parent can set minutes per day for each child. Berek adds up all connected devices, warns 5 minutes before the end, lets an open round finish for at most 3 minutes, gives the pause signal and closes the game with a friendly message.
-- **R24.** A parent can give extra time for today, on the child's device with the password or from another device.
-- **R25.** Once any child has a limit, switching to another player or adding one needs the password.
+- **R24.** A parent can give extra time for today, on the child's device with the PIN or from another device.
+- **R25.** Once any child has a limit, switching to another player or adding one needs the PIN.
 - **R26.** We promise "limits time in Berek", never "limits screen time". The parent area names Screen Time and Family Link for the rest. The known gaps are in section 11.
 - **R27.** Parents see, for every game: minutes today and this week, and when it was last played. Berek does not collect location, contacts, typed text or anything outside Berek, and does not compare siblings.
 
@@ -141,7 +141,7 @@ catalogues (static files anywhere)      own HTML file
             +------ a parent presses Add ---+
                             |
               family server (one container)
-              library, limits, records, password
+              library, limits, records, PIN
                             |
           connected devices: play, also offline, and sync
 ```
@@ -480,7 +480,7 @@ Recommended, mostly learned from the prototype:
 
 | Block | What it does |
 |---|---|
-| Identity | One password, connected devices, short parent sessions |
+| Identity | One PIN, connected devices, short parent sessions |
 | Records | Stores and syncs the records from section 7 |
 | Decisions | Limits and deleted players, which only a parent session can send |
 
@@ -494,9 +494,9 @@ Recommended, mostly learned from the prototype:
 - One child may have two profiles. A parent can join them: rounds and playing time are combined and one save per game is chosen. A round that another device had not sent yet is lost.
 - Sync runs on the catalogue page: when it opens or becomes visible, when the connection returns, and after a parent changes something. The player page does not sync, so a limit changed during a game counts from the next one.
 - There is no export on the server: a connected device holds everything, so its normal backup is the export.
-- **Password:** at least 8 characters, stored with scrypt. After 10 wrong tries in 15 minutes there is a pause, counted for each device and once for all strangers together, so strangers cannot lock out a connected device.
+- **PIN:** at least 4 digits, because a family types it often and most servers are only in the home network. The database keeps it as a scrypt hash. Until a PIN is chosen, anyone who can open the address can choose it. After 10 wrong tries in 15 minutes there is a pause, counted for each device and once for all strangers together, so strangers cannot lock out a connected device.
 - **Codes:** 10 letters and digits, so they cannot be guessed. A connect code works once for 15 minutes, a setup code once for a day.
-- A device stays connected until it is removed or has not been used for a year. The password changes nothing about connected devices.
+- A device stays connected until it is removed or has not been used for a year. A new PIN changes nothing about connected devices.
 
 Known gaps of the daily limit, which the parent area states openly:
 
@@ -535,7 +535,7 @@ Each step is useful by itself, so we can stop after any of them.
 |---|---|---|
 | 8, done | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
 | 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
-| 10, done | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
+| 10, done | Parent PIN, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
 | 11, needs the workshop test | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
 | 12 | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
 
@@ -602,7 +602,7 @@ Adding up to 20, for ages 5-7. The child picks one of four close numbers, and tw
 | 1 | Who merges games | You at first; add trusted maintainers later |
 | 2 | First interface languages | Polish and English |
 | 3 | Labels in the contract: `fighting`, `scary`, `gambling`, `bad-language`, `flashing` | Start with these five |
-| 4 | Does a child need the password to switch to a sibling without a limit? | Yes, once any child has a limit |
+| 4 | Does a child need the PIN to switch to a sibling without a limit? | Yes, once any child has a limit |
 
 Decided on 2026-12-23:
 

@@ -1,15 +1,15 @@
-// Everything that needs the family server: the first setup, connecting devices, the parent password and limits.
+// Everything that needs the family server: the first setup, connecting devices, the parent PIN and limits.
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Confirm, Dialog } from './Dialog.tsx'
 import { limitOf, timeLeft, withExtra } from './limit.ts'
 import type { DataRecord, Limit } from './records.ts'
 import { now } from './store.ts'
-import { changePassword, connect, connectCode, connectedDevices, decide, disconnect, isSetUp, lock, Refused, removeDevice, setUp, unlock } from './sync.ts'
+import { changePassword, connect, connectCode, connectedDevices, decide, disconnect, lock, Refused, removeDevice, serverStatus, setUp, unlock } from './sync.ts'
 import type { ConnectedDevice, Outcome } from './sync.ts'
 import { language, t } from './text.ts'
 
-const MIN_PASSWORD = 8
+const PIN = '[0-9]{4,20}'
 const EXTRA_MINUTES = 15
 const LIMITS = [15, 30, 45, 60, 75, 90, 120, 150, 180]
 
@@ -35,26 +35,31 @@ export function useAttempt() {
 const guessName = () => /iPhone/.exec(navigator.userAgent)?.[0] ??
   (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android|Mac|Windows|Linux/.exec(navigator.userAgent)?.[0] ?? '')
 
-function Password({ label, value, onChange, fresh }: { label: string; value: string; onChange(value: string): void; fresh?: boolean }) {
+function Pin({ label, value, onChange, fresh }: { label: string; value: string; onChange(value: string): void; fresh?: boolean }) {
   return (
     <label>
       {label}
-      <input type="password" required value={value} minLength={fresh ? MIN_PASSWORD : undefined} autocomplete={fresh ? 'new-password' : 'current-password'}
+      <input type="password" inputMode="numeric" pattern={PIN} title={t.pinHint} required value={value} autocomplete={fresh ? 'new-password' : 'current-password'}
         onInput={event => onChange(event.currentTarget.value)} />
-      {fresh && <small>{t.passwordHint}</small>}
+      {fresh && <small>{t.pinHint}</small>}
     </label>
   )
 }
 
-/** The page of a device that does not belong to the family yet. With #reset it also replaces a forgotten password. */
+/** The page of a device that does not belong to the family yet. With #reset it also replaces a forgotten PIN. */
 export function ConnectPage({ name: siteName, onDone }: { name: string; onDone(): void }) {
   const [first, setFirst] = useState<boolean>()
+  const [needsCode, setNeedsCode] = useState(false)
   const [secret, setSecret] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState(guessName)
   const [withCode, setWithCode] = useState(false)
   const { busy, attempt, status } = useAttempt()
-  const look = () => attempt(async () => setFirst(location.hash === '#reset' || !(await isSetUp())))
+  const look = () => attempt(async () => {
+    const { setUp, setupCode } = await serverStatus()
+    setNeedsCode(setUp || setupCode)
+    setFirst(!setUp || location.hash === '#reset')
+  })
   useEffect(() => void look(), [])
 
   if (first === undefined) return <main class="notice">{status || <p>{t.loading}</p>}{status && <button class="main" onClick={look}>{t.tryAgain}</button>}</main>
@@ -66,35 +71,35 @@ export function ConnectPage({ name: siteName, onDone }: { name: string; onDone()
       lock()
       if (location.hash === '#reset') location.hash = ''
       onDone()
-    }, first || withCode ? t.codeWrong : t.passwordWrong)
+    }, first || withCode ? t.codeWrong : t.pinWrong)
   }
   return (
     <main class="parents gate">
       <header><h1>{siteName}</h1></header>
       <form class="card" onSubmit={submit}>
-        <p style="margin:0">{first ? t.setUpText : t.connectText}</p>
-        {(first || withCode) && (
+        <p style="margin:0">{!first ? t.connectText : needsCode ? t.setUpWithCode : t.setUpText}</p>
+        {(first ? needsCode : withCode) && (
           <label>
             {first ? t.setUpCode : t.connectCode}
             <input class="code" required value={code} autocomplete="one-time-code" autocapitalize="characters" spellcheck={false} maxLength={20}
               onInput={event => setCode(event.currentTarget.value)} />
           </label>
         )}
-        {(first || !withCode) && <Password label={first ? t.newPassword : t.password} value={secret} onChange={setSecret} fresh={first} />}
+        {(first || !withCode) && <Pin label={first ? t.newPin : t.pin} value={secret} onChange={setSecret} fresh={first} />}
         <label>
           {t.deviceName}
           <input value={name} required maxLength={60} autocomplete="off" onInput={event => setName(event.currentTarget.value)} />
         </label>
         {status}
         <button class="main" disabled={busy}>{first ? t.start : t.connect}</button>
-        {!first && <button type="button" class="quiet" onClick={() => setWithCode(!withCode)}>{withCode ? t.usePassword : t.useCode}</button>}
+        {!first && <button type="button" class="quiet" onClick={() => setWithCode(!withCode)}>{withCode ? t.usePin : t.useCode}</button>}
       </form>
     </main>
   )
 }
 
-/** Asks for the password and starts a parent session. */
-export function PasswordForm({ text, onPass, children }: { text?: string; onPass(): void; children?: ComponentChildren }) {
+/** Asks for the PIN and starts a parent session. */
+export function PinForm({ text, onPass, children }: { text?: string; onPass(): void; children?: ComponentChildren }) {
   const [secret, setSecret] = useState('')
   const { busy, attempt, status } = useAttempt()
   return (
@@ -103,10 +108,10 @@ export function PasswordForm({ text, onPass, children }: { text?: string; onPass
       void attempt(async () => {
         await unlock(secret)
         onPass()
-      }, t.passwordWrong)
+      }, t.pinWrong)
     }}>
       {text && <p style="margin:0">{text}</p>}
-      <Password label={t.password} value={secret} onChange={setSecret} />
+      <Pin label={t.pin} value={secret} onChange={setSecret} />
       {status}
       <button class="main" disabled={busy}>{t.open}</button>
       {children}
@@ -168,7 +173,7 @@ export function Devices({ outcome, reload }: { outcome?: Outcome; reload(): Prom
         <div class="row">
           <button disabled={busy} onClick={() => attempt(async () => setCode(await connectCode()))}>{t.addDevice}</button>
           <button disabled={busy} onClick={() => attempt(async () => { await reload(); await refresh() })}>{t.syncNow}</button>
-          <button disabled={busy} onClick={() => setSecret('')}>{t.changePassword}</button>
+          <button disabled={busy} onClick={() => setSecret('')}>{t.changePin}</button>
         </div>
       </div>
       {removing && (
@@ -190,8 +195,8 @@ export function Devices({ outcome, reload }: { outcome?: Outcome; reload(): Prom
               setSecret(undefined)
             })
           }}>
-            <h2>{t.changePassword}</h2>
-            <Password label={t.newPassword} value={secret} onChange={setSecret} fresh />
+            <h2>{t.changePin}</h2>
+            <Pin label={t.newPin} value={secret} onChange={setSecret} fresh />
             {status}
             <button class="main" disabled={busy}>{t.save}</button>
             <button type="button" class="quiet" onClick={() => setSecret(undefined)}>{t.cancel}</button>

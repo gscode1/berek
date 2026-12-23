@@ -9,7 +9,7 @@ import { root } from '../tools/content.ts'
 import { serve } from '../tools/serve.ts'
 import { PASSWORD, startFamily } from './family.ts'
 
-const { folder, url, setupCode, stop } = await startFamily(8142)
+const { folder, url, stop } = await startFamily(8142)
 
 // The other family: a folder with a game, published with the command from the documentation.
 const smith = path.join(folder, 'smith')
@@ -62,18 +62,18 @@ let failure: unknown
 const browsers = await Promise.all([webkit.launch(), chromium.launch()])
 try {
   const [parent, child] = await Promise.all(browsers.map(open)) as [Page, Page]
-  await parent.getByLabel('Setup code').fill(setupCode)
-  await parent.getByLabel('New parent password').fill(PASSWORD)
+  await parent.getByLabel('New parent PIN').fill(PASSWORD)
+  assert.equal(await parent.getByLabel('Setup code').count(), 0)
   await parent.getByLabel('Name of this device').fill('Phone')
   await parent.getByRole('button', { name: 'Start' }).click()
   await card(parent, 'Lantern night').waitFor()
   await child.reload()
-  await child.getByLabel('Parent password').fill(PASSWORD)
+  await child.getByLabel('Parent PIN').fill(PASSWORD)
   await child.getByLabel('Name of this device').fill('Tablet')
   await child.getByRole('button', { name: 'Connect' }).click()
   await card(child, 'Lantern night').waitFor()
   await parent.getByRole('link', { name: 'For parents' }).click()
-  await parent.getByLabel('Parent password').fill(PASSWORD)
+  await parent.getByLabel('Parent PIN').fill(PASSWORD)
   await parent.getByRole('button', { name: 'Open' }).click()
 
   await parent.getByRole('button', { name: 'Add own game' }).click()
