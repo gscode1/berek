@@ -1,28 +1,12 @@
 // The real family server with two devices: setup, connecting, one child on both devices, and the daily limit.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { chromium, webkit } from 'playwright'
 import type { Browser, Page } from 'playwright'
-import { root } from '../tools/content.ts'
+import { PASSWORD, startFamily } from './family.ts'
 
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'berek-sync-'))
-const site = path.join(folder, 'site')
-fs.writeFileSync(path.join(folder, 'site.json'), JSON.stringify({ name: 'Synced', content: [root] }))
-execFileSync('node', [path.join(root, 'tools/build.ts'), '--site', path.join(folder, 'site.json'), '--out', site], { stdio: ['ignore', 'ignore', 'inherit'] })
-
-const PORT = 8141
-const url = `http://localhost:${PORT}/`
-const PASSWORD = 'correct horse'
-const env = { ...process.env, DATABASE: path.join(folder, 'berek.sqlite'), PORT: String(PORT), SITE: site }
-const main = path.join(root, 'server/main.ts')
-const server = spawn('node', [main], { env, stdio: ['ignore', 'pipe', 'inherit'] })
-const setupCode = await new Promise<string>(done => server.stdout.on('data', text => {
-  const code = /setup code: (\S+)/.exec(String(text))?.[1]
-  if (code) done(code)
-}))
+const { site, url, setupCode, resetCode, stop } = await startFamily(8141)
 
 const time = () => new Date().toISOString()
 const localDay = () => {
@@ -214,7 +198,7 @@ try {
   await phone.getByText('connect this device once').waitFor()
   log('a removed device has to be connected again')
 
-  const reset = execFileSync('node', [main, 'reset'], { env }).toString().split(' ')[0]!
+  const reset = resetCode()
   await phone.goto(`${url}#reset`)
   await phone.reload()
   await phone.getByLabel('Setup code').fill(reset)
@@ -227,7 +211,5 @@ try {
   console.error('✗', error)
 }
 await Promise.all(browsers.map(browser => browser.close()))
-server.kill()
-await new Promise(done => server.once('exit', done))
-fs.rmSync(folder, { recursive: true })
+await stop()
 process.exit(failure ? 1 : 0)

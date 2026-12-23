@@ -13,6 +13,7 @@ WORKDIR /berek
 COPY --from=build /berek/package.json ./
 COPY --from=build /berek/node_modules node_modules
 COPY --from=build /berek/server server
+COPY --from=build /berek/contract contract
 COPY --from=build /berek/dist dist
 ENV SITE=/berek/dist DATABASE=/data/berek.sqlite
 RUN mkdir /data && chown node /data

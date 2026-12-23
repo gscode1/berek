@@ -1,6 +1,6 @@
 import sdk from 'virtual:sdk'
-import { loadGame } from './packages.ts'
-import { choose } from './language.ts'
+import { loadCatalogue, loadGame, loadTrial } from './packages.ts'
+import { choose } from '../../contract/language.ts'
 import { timeLeft, verdict } from './limit.ts'
 import { gamePage } from './page.ts'
 import { currentProfile } from './profiles.ts'
@@ -37,11 +37,16 @@ function showTimeUp() {
 }
 
 async function start() {
-  const id = new URLSearchParams(location.search).get('game') ?? ''
-  const { game, packed, version, skills, server } = await loadGame(id)
-  if (server && !device.get('token')) return location.replace('./')
-  const profile = await currentProfile() // after the check, because it can create a player
-  const readLeft = async () => timeLeft(await timeRecords(profile.id), profile.id)
+  const query = new URLSearchParams(location.search)
+  const id = query.get('game') ?? 'trial'
+  // A parent looks at a game before adding it: nothing is recorded, and there is no player.
+  const trial = query.has('try')
+  const catalogue = trial ? undefined : await loadCatalogue()
+  if (catalogue?.server && !device.get('token')) return location.replace('./')
+  const { game, packed, version, skills } = catalogue ? await loadGame(id, catalogue) : await loadTrial()
+  const profile = catalogue ? (await currentProfile()).id : '' // after the check, because it can create a player
+  exit.hidden = trial
+  const readLeft = async () => (trial ? null : timeLeft(await timeRecords(profile), profile))
   let left = await readLeft()
   if (verdict(left, false) === 'end') return showTimeUp()
   const items = Object.fromEntries(Object.entries(skills).map(([skill, data]) => [skill, Object.keys(data.items)]))
@@ -54,15 +59,16 @@ async function start() {
 
   const session = createSession({
     info: { id, version, skills: items, replaced: Object.fromEntries(Object.entries(skills).map(([skill, data]) => [skill, data.replaced ?? {}])) },
-    profile: profile.id,
+    profile,
     language: choose(wanted, game.languages) ?? wanted[0]!,
     send: data => frame.contentWindow?.postMessage(data, '*'),
-    put: putPlayed,
+    put: trial ? async () => {} : putPlayed,
     addTime: async seconds => {
-      await addPlayTime(profile.id, id, seconds)
+      if (trial) return
+      await addPlayTime(profile, id, seconds)
       await checkTime()
     },
-    load: () => recordsOf(profile.id),
+    load: async () => (trial ? [] : recordsOf(profile)),
     onConnect: show,
     // The child still sees how the round went.
     onRoundEnd: () => left !== null && left <= 0 && setTimeout(finish, 10_000),

@@ -39,7 +39,7 @@ function App() {
   }
   const load = () => {
     setFailed(false)
-    loadCatalogue().then(found => {
+    return loadCatalogue().then(found => {
       useServer(found.server === true)
       setCatalogue(found)
       return reload()
@@ -49,12 +49,12 @@ function App() {
     })
   }
   useEffect(() => {
-    load()
+    void load()
     const follow = () => setPage(location.hash)
     follow() // it may have changed before this listener was added
     addEventListener('hashchange', follow)
     // Coming back from a game can restore this page from memory with old results.
-    addEventListener('pageshow', event => event.persisted && load())
+    addEventListener('pageshow', event => event.persisted && void load())
     const syncAgain = () => !document.hidden && isConnected() && void reload()
     document.addEventListener('visibilitychange', syncAgain)
     addEventListener('online', syncAgain)
@@ -67,7 +67,7 @@ function App() {
   if (failed) return <main class="notice"><p>{t.failed}</p><button class="main" onClick={load}>{t.tryAgain}</button></main>
   if (!catalogue || !records) return <main class="notice"><p>{t.loading}</p></main>
   if (hasServer() && (!isConnected() || page === '#reset')) return <ConnectPage name={catalogue.name} onDone={load} />
-  const props = { catalogue, records, profiles: profilesIn(records), outcome, reload }
+  const props = { catalogue, records, profiles: profilesIn(records), outcome, reload, loadGames: load }
   return page === '#parents' ? <ParentArea {...props} /> : <CataloguePage {...props} />
 }
 
@@ -78,6 +78,8 @@ export interface PageProps {
   /** How the last sync ended, if this device is connected. */
   outcome?: Outcome
   reload(): Promise<void>
+  /** After a parent has changed the games. */
+  loadGames(): Promise<void>
 }
 
 render(<App />, document.getElementById('app')!)

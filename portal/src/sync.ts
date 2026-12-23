@@ -20,19 +20,21 @@ export const isConnected = () => Boolean(server && device.get('token'))
 let parent = ''
 export const lock = () => (parent = '')
 
-/** The server refused. 403: wrong password or code, or the parent session has ended. 429: too many tries. */
+/** The server refused. 403: wrong password or code, or the parent session has ended. 422: `reason` says why. 429: too many tries. */
 export class Refused extends Error {
   status: number
-  constructor(status: number) {
-    super(`refused: ${status}`)
+  reason?: string
+  constructor(status: number, reason?: string) {
+    super(`refused: ${reason ?? status}`)
     this.status = status
+    this.reason = reason
   }
 }
 
 async function request(method: string, path: string, body?: object, token = device.get('token') ?? ''): Promise<Record<string, unknown>> {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
   const reply = await fetch(`api/${path}`, { method, headers, body: body && JSON.stringify(body) })
-  if (reply.status >= 400 && reply.status < 500) throw new Refused(reply.status)
+  if (reply.status >= 400 && reply.status < 500) throw new Refused(reply.status, (await reply.json().catch(() => ({}))).text)
   const data = await reply.json() // the login page of a public network fails here
   if (!reply.ok || !isObject(data)) throw new Error(`the server answered ${reply.status}`)
   return data
@@ -65,11 +67,13 @@ export const connect = async (key: { code: string } | { password: string }, name
 export async function unlock(password: string) {
   parent = String((await request('POST', 'parent', { password })).parent)
 }
-export const connectedDevices = async () => (await request('GET', 'parents/devices', undefined, parent)).devices as ConnectedDevice[]
-export const removeDevice = (id: string) => request('DELETE', `parents/devices/${id}`, undefined, parent)
-export const connectCode = async () => String((await request('POST', 'parents/code', {}, parent)).code)
+/** Something only a parent session may do. */
+export const askParent = (method: string, path: string, body?: object) => request(method, `parents/${path}`, body, parent)
+export const connectedDevices = async () => (await askParent('GET', 'devices')).devices as ConnectedDevice[]
+export const removeDevice = (id: string) => askParent('DELETE', `devices/${id}`)
+export const connectCode = async () => String((await askParent('POST', 'code', {})).code)
 export async function changePassword(password: string) {
-  parent = String((await request('POST', 'parents/password', { password }, parent)).parent)
+  parent = String((await askParent('POST', 'password', { password })).parent)
 }
 /** This device leaves the family. Its data stays on the server. */
 export async function disconnect() {

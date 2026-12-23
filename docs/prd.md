@@ -5,7 +5,7 @@ Berek is Polish for the playground game of tag. It is an open-source, self-hoste
 Status, 2026-12-23:
 
 - **Built:** versions 1.0 and 1.1. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
-- **Partly built:** version 3, the family server. Steps 9 and 10 of section 12 are done: any HTML game, playing time, a language for each child, the parent password, connected devices and daily limits. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
+- **Partly built:** version 3, the family server. Steps 9 to 11 of section 12 are done: any HTML game, playing time, a language for each child, the parent password, connected devices, daily limits, and choosing games in the browser. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
 
 ## 1. Summary
 
@@ -41,7 +41,7 @@ There is no analytics, so success is judged by a test with 5-10 families and by 
 
 ## 2. Scope
 
-| Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3, planned: family server | Later |
+| Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3: family server | Later |
 |---|---|---|---|---|
 | Two polished games: maths and monkey race | `create-game` skill and documentation | Accounts, replaced in version 3 | Parent password, connected devices (done) | Live multiplayer |
 | Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game (done), daily limits (done) | Classes and teachers |
@@ -83,15 +83,13 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 - **R14.** One command builds the whole site as static files that run on any HTTPS web host, without special headers.
 - **R15.** The host lists content folders in one settings file. Each folder can hold `games/` and `skills/`: ours, their own, or both. The file and their folders live outside our code, so updating needs no fork.
-- **R16.** The only settings, in `site.json`, are site name, interface languages and content folders. The server has three settings of its own: database file, port and folder of the site.
+- **R16.** The only settings, in `site.json`, are site name, interface languages, content folders, and an id for publishing a catalogue. The server has three settings of its own: database file, port and folder of the site.
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
 ### Family server (3)
 
-R19 to R27, R32 and R33 are built. R28 to R31 are **planned**.
-
-Where these differ from the requirements above, these replace them once they are built.
+All of these are built. Where they differ from the requirements above, these replace them.
 
 **Setup and devices**
 
@@ -110,9 +108,9 @@ Where these differ from the requirements above, these replace them once they are
 
 **Games**
 
-- **R28.** A parent adds a game in the browser: an own HTML file or packed game, or one from a catalogue. No rebuild and no command line.
+- **R28.** A parent adds a game in the browser: an own HTML file or packed game, also by pasting its code, or one from a catalogue. No rebuild and no command line.
 - **R29.** Every game can be tried before it is added. Nothing is recorded.
-- **R30.** A family can follow several catalogues. The official one is there from the start. Games are filtered by age, subject, language and labels.
+- **R30.** A family can follow several catalogues. The games built into the site are there from the start; a parent can take them out and bring them back. Games are filtered by age, subject, language and labels.
 - **R31.** Updates are installed only when a parent asks for them. One button updates everything.
 - **R32.** Berek has no upper age: a parent may add games for themselves.
 - **R33.** Each child can have an own language. Game languages and matching follow section 4 of the contract.
@@ -135,7 +133,7 @@ portal (static files)
    family server (one container, SQLite)
 ```
 
-**Planned, version 3:**
+**How games arrive:**
 
 ```text
 catalogues (static files anywhere)      own HTML file
@@ -148,10 +146,10 @@ catalogues (static files anywhere)      own HTML file
           connected devices: play, also offline, and sync
 ```
 
-- The server keeps installed games in its data folder, next to the database, and lists them together with the games built into the image.
-- It never runs a game or serves one as HTML. The rules for downloads are in section 3 of the contract.
-- Devices keep today's cache and queue of unsent records, so offline play does not change.
-
+- The server keeps added games in its database, and lists them together with the games built into the site. Only connected devices get this list.
+- It never runs a game or serves one as HTML. The rules for downloads are in section 3 of the contract. `contract/` holds the checks that the tools and the server share.
+- To try a game, the parent area opens the player with a game that is not in the library. Nothing is recorded, and the parent session continues.
+- Devices keep their cache and queue of unsent records, so offline play does not change.
 - **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. `agent-skills/` holds the `create-game` skill, and `server/` the family server.
 - **Packer:** turns a game folder into one HTML page with its code and assets inside. The page is published inside a JSON file, never as `.html`, because opening it directly would run untrusted code as part of the portal.
 - **Catalogue:** the build writes `catalogue.json`, which lists each game's metadata, package path and version. The portal knows games only through this file. Two games or two skills with the same id fail the build.
@@ -469,12 +467,12 @@ Recommended, mostly learned from the prototype:
 - We accept only languages a maintainer can read. Others can be self-hosted.
 - PR code runs in CI without secrets or write access.
 
-**Planned: the official catalogue.** This repository is the official catalogue. After a merge, CI packs the games and publishes `catalogue.json` as static files. It stays small and hand-picked, and we do not promise to review everything. Anyone can publish an own catalogue from an own repository with the same command, without asking us. A form for sending a game without Git, and a template repository, wait until someone needs them.
+**Catalogues.** `npm run catalogue` publishes games as static files for other families. **Planned:** this repository becomes the official catalogue, and CI publishes it after a merge. It stays small and hand-picked, and we do not promise to review everything. Anyone can publish an own catalogue from an own repository with the same command, without asking us. A form for sending a game without Git, and a template repository, wait until someone needs them.
 
 ## 10. Privacy
 
-- Children's data is on the family's devices and its own server, or in the demo only on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy. **Planned:** the only exception is that the family's server, never a child's device, reads the catalogues it follows when a parent opens them. The request contains nothing about the family.
-- There are no public accounts. The files of the site, including the games, can be read by anyone who can open the address; players, results and saved games cannot.
+- Children's data is on the family's devices and its own server, or in the demo only on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy. The only exception is that the family's server, never a child's device, reads the catalogues it follows when a parent opens them. The request contains nothing about the family.
+- There are no public accounts. Anyone who can open the address can read the site and the games built into it. The list of games a family has added is only for connected devices, like players, results and saved games. The file of an added game has an address that cannot be guessed, but is not protected otherwise.
 
 ## 11. Keeping later versions possible
 
@@ -529,7 +527,7 @@ Everything else waits for the first multiplayer game. It will use `needs` from t
 
 The repository is public from the start. Outside games are invited with version 1.1.
 
-### Version 3, planned
+### Version 3
 
 Each step is useful by itself, so we can stop after any of them.
 
@@ -538,7 +536,7 @@ Each step is useful by itself, so we can stop after any of them.
 | 8, done | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
 | 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
 | 10, done | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
-| 11 | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
+| 11, needs the workshop test | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
 | 12 | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
 
 **Experiment within step 12:** [webxdc](https://webxdc.org) is an open format for small offline web apps, with about 80 games in its public list. We try three of them. If most need no changes by hand, Berek accepts the format; if not, we drop it. Each game still needs a suitable licence and a check for children.

@@ -3,6 +3,7 @@ import { createBackup, joinProfiles, mergeBackup, readBackup, renewIds } from '.
 import type { Merge } from './backup.ts'
 import { Confirm, Dialog } from './Dialog.tsx'
 import { DailyLimit, Devices, PasswordForm } from './Family.tsx'
+import { Games } from './Games.tsx'
 import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { skillProgress } from './progress.ts'
@@ -60,7 +61,7 @@ function AdultCheck({ onPass }: { onPass(): void }) {
 /** With a server, a player is deleted on all devices, and only a parent session can do that. */
 const removePlayer = (id: string) => (hasServer() ? decide([], [id]) : deleteProfile(id))
 
-function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) {
+function Overview({ catalogue, records, profiles, outcome, reload, loadGames }: PageProps) {
   const [chosen, setChosen] = useState(device.get('profile'))
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -98,6 +99,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
           </div>
         </>
       )}
+      {hasServer() && <Games catalogue={catalogue} onChange={loadGames} />}
       <DeviceData records={records} saveTitle={saveTitle} reload={reload} />
       {hasServer() && <Devices outcome={outcome} reload={reload} />}
       <h2>{t.language}</h2>

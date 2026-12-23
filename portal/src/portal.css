@@ -70,6 +70,7 @@ legend { padding: 0 0 6px; }
 .parents > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
 .parents h1 { font-size: 2rem; }
 .parents h2 { font-size: 1.5rem; margin: 34px 0 10px; }
+.parents dialog h2 { margin-top: 0; }
 .parents h3 { font-size: 1.1875rem; }
 .card { background: var(--card); border-radius: 20px; padding: 16px 18px; margin-bottom: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -105,3 +106,9 @@ td:last-child, th:last-child { padding-right: 0; }
 .gate form { display: grid; gap: 16px; }
 .gate input[inputmode='numeric'], .gate .code { font-size: 1.75rem; text-align: center; letter-spacing: 0.15em; }
 dialog form.card { padding: 0; background: none; }
+textarea { width: 100%; border: 2px solid var(--line); border-radius: 14px; background: var(--card); padding: 8px 12px; font: 14px/1.4 ui-monospace, monospace; }
+input[type='file'] { width: 100%; }
+input[type='number'] { width: 110px; }
+.wide { width: calc(100vw - 24px); max-width: none; height: calc(100dvh - 24px); padding: 12px; }
+.wide[open] { display: grid; grid-template-rows: 1fr auto; gap: 12px; }
+.trial { width: 100%; height: 100%; border: 0; border-radius: 18px; background: var(--ink); }

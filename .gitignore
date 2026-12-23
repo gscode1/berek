@@ -1,5 +1,6 @@
 node_modules/
 dist/
+catalogue/
 .env*
 .DS_Store
 # private drafts and prototypes, never published

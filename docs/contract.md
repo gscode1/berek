@@ -55,7 +55,6 @@ Only `title` is always required.
 | `sdk` | Main SDK version | 1 | Optional |
 | `authors`, `license`, `credits` | Who made it, and the source of each media file and library | Empty | Required |
 
-- **Shown to parents:** labels and "not rated" appear when parents can choose games in the browser (step 11).
 - **Labels:** `fighting`, `scary`, `gambling`, `bad-language`, `flashing`. Berek shows a label it does not know as written.
 - **Needs:** no values exist yet. Live multiplayer will be the first.
 - **Unknown fields:** Berek ignores them. The validator reports them, because they are usually typing mistakes.
@@ -143,14 +142,17 @@ A catalogue is a folder of static files on any HTTPS host, such as GitHub Pages.
 | Situation | Behaviour |
 |---|---|
 | Adding a catalogue | A parent enters its address. Nothing is installed. For any catalogue except the official one, Berek says that nobody at Berek has checked its games |
-| Same id twice | Refused. If a catalogue has moved, the parent changes the address of the existing one |
+| Same id twice | Refused. If a catalogue has moved, the parent removes the old one first. Its games stay, and get updates from the new address |
 | Trying a game | It runs in the same sandbox and nothing is recorded |
 | Adding a game | The server downloads it, checks it and keeps its own copy. It continues to work if the catalogue disappears |
 | Update | Only from the same catalogue, and only when a parent asks. Changed ages, labels and needs are shown first |
 | Withdrawn | No longer offered. A family that has it sees the reason and decides |
 | Missing from the list | The family's copy stays, without updates |
 
-**Downloads:** HTTPS only, from below the catalogue's address, without redirects, with a time limit. Limits: 2 MB for
+**Publishing:** `npm run catalogue -- --site my-site.json --out folder` checks the games and writes this folder. The
+settings file needs an `id`. The prefix `local-` is left out of the published ids.
+
+**Downloads:** HTTPS only (`http://localhost` for trying it), from below the catalogue's address, without redirects, with a time limit. Limits: 2 MB for
 `catalogue.json`, 5 MB for a game, 1 MB for a cover. The size and `sha256` must match. The hash proves that the file is the
 listed one, not that it is safe.
 

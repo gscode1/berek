@@ -11,15 +11,17 @@
     "dev": "node tools/dev.ts",
     "build": "node tools/build.ts",
     "validate": "node tools/validate.ts",
+    "catalogue": "node tools/catalogue.ts",
     "cover": "node tools/cover.ts",
     "typecheck": "tsc",
     "test": "node --test 'test/*.test.ts'",
     "test:portal": "node test/portal.ts",
     "test:sync": "node test/sync.ts",
+    "test:games": "node test/games.ts",
     "memory": "node tools/memory.ts",
     "server": "node server/main.ts",
     "browser": "node tools/browser.ts",
-    "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser && npm run test:portal && npm run test:sync"
+    "check": "npm run typecheck && npm test && npm run validate && npm run build && npm run browser && npm run test:portal && npm run test:sync && npm run test:games"
   },
   "devDependencies": {
     "@fontsource/baloo-2": "5.3.1",

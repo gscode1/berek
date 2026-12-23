@@ -35,4 +35,4 @@ svg { display: block; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap:
 }
 #continue:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--go-dark); }
 #continue svg { width: 34px; fill: #fff; }
-#exit { display: grid; place-items: center; min-height: 52px; margin-top: 20px; color: var(--ink); font-size: 1.125rem; font-weight: 800; }
+#exit:not([hidden]) { display: grid; place-items: center; min-height: 52px; margin-top: 20px; color: var(--ink); font-size: 1.125rem; font-weight: 800; }

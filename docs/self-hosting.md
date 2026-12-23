@@ -41,9 +41,27 @@ docker run -p 8080:8080 -v berek-data:/data berek
 in one browser, and there is no password and no daily limit. If your host lets you choose, send `sw.js`,
 `catalogue.json` and the HTML pages with `Cache-Control: no-cache`.
 
-## Your own games
+## Choosing games
 
-Keep them outside this repository, so that updates need no merging:
+Open "For parents". No command line is needed for any of this:
+
+- **Add own game:** choose an HTML file or paste its code. **Try** it first; nothing is recorded. "New version" replaces the
+  game and keeps results and saved games.
+- **Add catalogue:** enter the address of games that somebody else publishes, then choose from its list.
+- **Look for updates** shows what has changed. Nothing is updated by itself.
+- **Remove** takes a game off all devices. Results stay.
+
+**Making a game with an AI assistant:** describe your idea and add this to it:
+
+> Write it as one HTML file with everything inside: no external scripts, fonts, pictures or links. It runs in a sandbox
+> without network, localStorage, alert and prompt. Give it a `<title>` and `<html lang>`. It must work with touch, on a phone and a
+> tablet. Keep the top right corner (64 by 64 pixels) free. Start sound only after a tap.
+
+Then copy the code and paste it into "Add own game". [authoring.md](authoring.md) explains saved progress and learning results.
+
+## Games built into your site
+
+For games you develop in files, or with skills of your own. Keep them outside this repository, so that updates need no merging:
 
 ```text
 my-berek/

@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { gamePage } from '../portal/src/page.ts'
-import { checkInfo, loadSite, root } from '../tools/content.ts'
+import { checkInfo } from '../contract/info.ts'
+import { loadSite, root } from '../tools/content.ts'
 import { pack } from '../tools/pack.ts'
 import { gameProblems } from '../tools/validate.ts'
 
@@ -65,7 +66,7 @@ test('mistakes in content are named', () => {
 test('a private game needs only a title, and one of ours needs everything', () => {
   const check = (data: object, official: boolean, files: string[] = []) => {
     const found: string[] = []
-    checkInfo(data as Record<string, unknown>, files, {}, text => found.push(text), official)
+    checkInfo(data as Record<string, unknown>, { skills: {}, files, complete: official }, text => found.push(text))
     return found.join('\n')
   }
   assert.equal(check({ title: { pl: 'A' } }, false, ['assets/a.png']), '')

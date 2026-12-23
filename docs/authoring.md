@@ -194,3 +194,14 @@ The browser check only opens the game; it cannot play. Play a round yourself on 
 tablet-sized screen, with mistakes, and check the reported answers.
 
 For the public site, open an issue first and describe the game and any new skill. Private games need no permission.
+
+## Publish for other families
+
+Add an id that never changes to the settings file next to your games: `{ "name": "Smith games", "id": "smith" }`. Then:
+
+```sh
+npm run catalogue -- --site /path/to/my-games/site.json --out /path/to/output
+```
+
+It checks what other parents need to know, such as age, labels and licence. Put the output folder on any HTTPS host, for example
+GitHub Pages, and give others its address. A published game cannot use skills of your own.

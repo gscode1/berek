@@ -3,9 +3,12 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { Problem } from './library.ts'
+import type { Library } from './library.ts'
 import type { Store, StoredRecord } from './store.ts'
 
 const MAX_SYNC = 6_000_000 // several saved games of 1 MB
+const MAX_OWN_GAME = 8_000_000 // the server says itself that 5 MB is the limit
 const MAX_BODY = 10_000 // of all other requests, which anyone can send
 const MAX_RECORDS = 1000
 const MIN_PASSWORD = 8
@@ -39,13 +42,14 @@ function readChanges(value: unknown) {
   return { since: since as number, records, deleted: deleted as string[], parent: textOf(value.parent) }
 }
 
-export function createApp(store: Store, { clock = Date.now } = {}) {
+export function createApp(store: Store, library: Library, { clock = Date.now } = {}) {
   const app = new Hono()
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
   })
   app.onError((error, c) => {
+    if (error instanceof Problem) return c.json({ error: 'problem', text: error.message }, 422)
     console.error(error)
     return c.json({ error: 'server' }, 500)
   })
@@ -136,7 +140,29 @@ export function createApp(store: Store, { clock = Date.now } = {}) {
     store.setPassword(password)
     return c.json({ parent: store.addParent(c.get('device')) })
   })
+
+  parents.get('/games', c => c.json({ games: library.games(), catalogues: library.catalogues() }))
+  parents.post('/games', limit(MAX_OWN_GAME), async c => c.json({ id: library.addOwn(await body(c)) }))
+  parents.delete('/games/:id', c => {
+    library.remove(c.req.param('id'))
+    return c.json({})
+  })
+  parents.post('/games/:id/restore', c => {
+    library.restore(c.req.param('id'))
+    return c.json({})
+  })
+  parents.post('/catalogues', small, async c => c.json({ id: await library.addCatalogue(textOf((await body(c)).address)) }))
+  parents.delete('/catalogues/:id', c => {
+    library.removeCatalogue(c.req.param('id'))
+    return c.json({})
+  })
+  parents.get('/catalogues/:id', async c => c.json({ games: await library.offers(c.req.param('id')) }))
+  parents.get('/catalogues/:id/:game', async c => c.json(await library.try(c.req.param('id'), c.req.param('game'))))
+  parents.post('/catalogues/:id/:game', async c => c.json({ id: await library.install(c.req.param('id'), c.req.param('game')) }))
   app.route('/parents', parents)
+
+  /** Strangers see only the name, not which games the children play. */
+  app.get('/catalogue', c => c.json(store.device(tokenOf(c)) ? library.catalogue() : { ...library.catalogue(), games: [], skills: {} }))
 
   return app
 }

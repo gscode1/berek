@@ -4,7 +4,7 @@ import { PasswordForm, TimeLeft } from './Family.tsx'
 import { limitOf } from './limit.ts'
 import type { PageProps } from './main.tsx'
 import { removeOffline, savedGames, saveOffline } from './packages.ts'
-import { fitting } from './language.ts'
+import { fitting } from '../../contract/language.ts'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { playerIn } from './profiles.ts'
 import { device } from './store.ts'
@@ -13,14 +13,14 @@ import { languageName, localized, t, wanted } from './text.ts'
 import type { CatalogueGame } from './types.ts'
 
 /** The part of a skill id before the first dot, after the prefix for private skills. */
-const subjectsOf = (game: CatalogueGame) =>
+export const subjectsOf = (game: Pick<CatalogueGame, 'skills' | 'subject'>) =>
   game.skills.length ? [...new Set(game.skills.map(skill => skill.replace(/^local-/, '').split('.')[0]!))] : [game.subject ?? '']
-const subjectName = (id: string) => (id ? t.subjects[id] ?? id[0]!.toUpperCase() + id.slice(1) : t.freePlay)
+export const subjectName = (id: string) => (id ? t.subjects[id] ?? id[0]!.toUpperCase() + id.slice(1) : t.freePlay)
 
 /** Whether the child can play it in the language that comes first. */
 const speaks = ({ languages }: CatalogueGame) => !languages.length || fitting(wanted[0]!, languages) !== undefined
 
-const agesText = ({ ages }: CatalogueGame) => (!ages ? t.agesUnknown : ages[1] === 99 ? t.agesFrom(ages[0]) : `${t.ages} ${ages.join('–')}`)
+export const agesText = ({ ages }: Pick<CatalogueGame, 'ages'>) => (!ages ? t.agesUnknown : ages[1] === 99 ? t.agesFrom(ages[0]) : `${t.ages} ${ages.join('–')}`)
 
 const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
 const isAppleTouch = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)

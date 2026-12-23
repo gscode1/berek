@@ -14,8 +14,8 @@ const EXTRA_MINUTES = 15
 const LIMITS = [15, 30, 45, 60, 75, 90, 120, 150, 180]
 
 /** Runs one request at a time and says in words how it ended. */
-function useAttempt() {
-  const [message, setMessage] = useState('')
+export function useAttempt() {
+  const [message, setMessage] = useState<ComponentChildren>('')
   const [busy, setBusy] = useState(false)
   const attempt = async (action: () => Promise<unknown>, wrong = t.sessionOver) => {
     setBusy(true)
@@ -24,7 +24,7 @@ function useAttempt() {
       await action()
     } catch (error) {
       console.warn(error)
-      setMessage(!(error instanceof Refused) ? t.serverAway : error.status === 429 ? t.waitABit : wrong)
+      setMessage(!(error instanceof Refused) ? t.serverAway : error.reason ? <>{t.didNotWork} <span lang="en">{error.reason}</span></> : error.status === 429 ? t.waitABit : wrong)
     }
     setBusy(false)
   }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApp } from '../server/app.ts'
+import { openLibrary } from '../server/library.ts'
 import { openStore } from '../server/store.ts'
 
+const SITE = { name: 'Home', languages: ['en'], games: [], skills: {} }
 const PASSWORD = 'correct horse'
 const child = '11111111-2222-3333-4444-555555555555'
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString()
@@ -14,7 +16,7 @@ async function start() {
   let time = Date.UTC(2026, 0, 1, 12)
   const clock = () => time
   const store = openStore(':memory:', { clock })
-  const app = createApp(store, { clock })
+  const app = createApp(store, openLibrary(store, () => SITE), { clock })
   const call = async (method: string, path: string, body?: unknown, token = '') => {
     const reply = await app.request(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${token}` } })
     return { status: reply.status, body: (await reply.json()) as any }
@@ -29,7 +31,7 @@ async function start() {
 
 test('only the code from the log can choose the password, once', async () => {
   const store = openStore(':memory:')
-  const app = createApp(store)
+  const app = createApp(store, openLibrary(store, () => SITE))
   const setUp = async (code: string, password = PASSWORD) => (await app.request('/setup', { method: 'POST', body: JSON.stringify({ code, password }) })).status
   const isSetUp = async () => ((await (await app.request('/status')).json()) as any).setUp
   const old = store.createCode('setup')

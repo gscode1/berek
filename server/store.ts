@@ -1,6 +1,7 @@
 // One family in one SQLite file: its password, devices and records. `data` is stored and never interpreted.
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import type { CatalogueGame } from '../portal/src/types.ts'
 
 export interface StoredRecord {
   id: string
@@ -21,6 +22,22 @@ export interface Device {
   name: string
   /** UTC time of the last request. */
   used: string
+}
+
+/** A game that a parent has added. */
+export interface AddedGame {
+  /** What the portal shows. */
+  entry: CatalogueGame
+  /** The id of the catalogue it came from, or "local". */
+  source: string
+  /** Of the file in that catalogue, to recognize an update. */
+  sha256?: string
+}
+
+export interface FollowedCatalogue {
+  id: string
+  name: string
+  address: string
 }
 
 const MINUTE = 60_000
@@ -52,6 +69,9 @@ export function openStore(file: string, { clock = Date.now } = {}) {
     );
     CREATE INDEX IF NOT EXISTS records_by_seq ON records (seq);
     CREATE TABLE IF NOT EXISTS deleted (profile TEXT PRIMARY KEY, seq INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, source TEXT NOT NULL, sha256 TEXT, entry TEXT NOT NULL, packed BLOB NOT NULL, cover BLOB);
+    CREATE TABLE IF NOT EXISTS hidden (game TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS catalogues (id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL);
   `)
   const sql = {
     nextSeq: db.prepare('UPDATE family SET seq = seq + 1 RETURNING seq'),
@@ -194,6 +214,26 @@ export function openStore(file: string, { clock = Date.now } = {}) {
       if (!more) seq = db.prepare('SELECT seq FROM family').get()!.seq as number
       return { records, deleted, seq, more }
     }),
+
+    games: (): AddedGame[] => db.prepare('SELECT entry, source, sha256 FROM games ORDER BY rowid DESC').all()
+      .map(({ entry, source, sha256 }) => ({ entry: JSON.parse(entry as string), source: source as string, ...(sha256 !== null && { sha256: sha256 as string }) })),
+    gameFiles(id: string): { packed: Uint8Array; cover?: Uint8Array } | null {
+      const row = db.prepare('SELECT packed, cover FROM games WHERE id = ?').get(id)
+      return row ? { packed: row.packed as Uint8Array, ...(row.cover !== null && { cover: row.cover as Uint8Array }) } : null
+    },
+    putGame: ({ entry, source, sha256 }: AddedGame, packed: Uint8Array, cover?: Uint8Array) => void db
+      .prepare(`INSERT INTO games (id, source, sha256, entry, packed, cover) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET source = excluded.source, sha256 = excluded.sha256, entry = excluded.entry, packed = excluded.packed, cover = excluded.cover`)
+      .run(entry.id, source, sha256 ?? null, JSON.stringify(entry), packed, cover ?? null),
+    removeGame: (id: string) => void db.prepare('DELETE FROM games WHERE id = ?').run(id),
+
+    /** Games built into the site that the parent has taken out. */
+    hiddenGames: () => db.prepare('SELECT game FROM hidden').all().map(row => row.game as string),
+    hideGame: (id: string, hide: boolean) => void db.prepare(hide ? 'INSERT OR IGNORE INTO hidden (game) VALUES (?)' : 'DELETE FROM hidden WHERE game = ?').run(id),
+
+    catalogues: () => db.prepare('SELECT id, name, address FROM catalogues ORDER BY rowid').all() as unknown as FollowedCatalogue[],
+    putCatalogue: ({ id, name, address }: FollowedCatalogue) => void db.prepare('INSERT INTO catalogues (id, name, address) VALUES (?, ?, ?)').run(id, name, address),
+    removeCatalogue: (id: string) => void db.prepare('DELETE FROM catalogues WHERE id = ?').run(id),
   }
 }
 

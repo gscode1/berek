@@ -1,4 +1,5 @@
 // Game files: from the network, or from the copies saved for offline play.
+import { device } from './store.ts'
 import type { Catalogue, CatalogueGame, PackedGame, Skill } from './types.ts'
 
 const games = () => caches.open('games')
@@ -7,8 +8,9 @@ const data = () => caches.open('data')
 /** Newest catalogue when there is a connection, otherwise the last one seen. */
 export async function loadCatalogue(): Promise<Catalogue> {
   const cache = await data()
+  const token = device.get('token') // a family server tells its games only to connected devices
   try {
-    const response = await fetch('catalogue.json', { cache: 'no-cache', signal: AbortSignal.timeout(4000) })
+    const response = await fetch('catalogue.json', { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-cache', signal: AbortSignal.timeout(4000) })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const copy = response.clone()
     const catalogue: Catalogue = await response.json() // the login page of a public network fails here
@@ -47,13 +49,10 @@ export interface LoadedGame {
   /** Of the file that is played, which can be older than the catalogue. */
   version: string
   skills: Record<string, Skill>
-  /** Whether the site belongs to a family server. */
-  server: boolean
 }
 
 /** Everything about a game except its page comes from the catalogue, which is kept for offline use. */
-export async function loadGame(id: string): Promise<LoadedGame> {
-  const catalogue = await loadCatalogue()
+export async function loadGame(id: string, catalogue: Catalogue): Promise<LoadedGame> {
   const game = catalogue.games.find(other => other.id === id)
   if (!game) throw new Error(`there is no game "${id}"`)
   const loaded = async (response: Response, address: string): Promise<LoadedGame> => {
@@ -61,7 +60,7 @@ export async function loadGame(id: string): Promise<LoadedGame> {
     const packed: PackedGame = await response.json()
     if (packed.format > 1) throw new Error('this game needs a newer version of Berek')
     return {
-      game, packed, server: catalogue.server === true, version: address.split('.').at(-2)!, skills: Object.fromEntries(game.skills.map(skill => [skill, catalogue.skills[skill]!])),
+      game, packed, version: address.split('.').at(-2)!, skills: Object.fromEntries(game.skills.map(skill => [skill, catalogue.skills[skill]!])),
     }
   }
 
@@ -77,3 +76,16 @@ export async function loadGame(id: string): Promise<LoadedGame> {
     return loaded((await cache.match(saved))!, saved.url)
   }
 }
+
+/** Hands a game to the player page without adding it. */
+export async function prepareTrial(packed: PackedGame, info: Partial<CatalogueGame>, { skills }: Catalogue) {
+  const game = { languages: [], skills: [], ...info, id: 'trial' }
+  const loaded = { game, packed, version: 'trial', skills: Object.fromEntries(game.skills.map(skill => [skill, skills[skill]])) }
+  await (await data()).put('trial', new Response(JSON.stringify(loaded)))
+}
+export async function loadTrial(): Promise<LoadedGame> {
+  const trial = await (await data()).match('trial')
+  if (!trial) throw new Error('there is no game to try')
+  return trial.json()
+}
+export const forgetTrial = async () => (await data()).delete('trial')

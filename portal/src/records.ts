@@ -1,7 +1,7 @@
 // The one record shape used for storage, backups and sync, and the check for records from outside.
 import { answerProblem, isObject, MAX_ANSWERS, MAX_SAVE } from '../../sdk/protocol.ts'
 import type { Answer } from '../../sdk/protocol.ts'
-import { isLanguage } from './language.ts'
+import { isLanguage } from '../../contract/language.ts'
 
 export interface Profile {
   nickname: string

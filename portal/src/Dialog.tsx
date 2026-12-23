@@ -2,10 +2,10 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { t } from './text.ts'
 
-export function Dialog({ onClose, children }: { onClose(): void; children: ComponentChildren }) {
+export function Dialog({ onClose, wide, children }: { onClose(): void; wide?: boolean; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current!.showModal(), [])
-  return <dialog ref={dialog} onClose={onClose}>{children}</dialog>
+  return <dialog ref={dialog} class={wide ? 'wide' : undefined} onClose={onClose}>{children}</dialog>
 }
 
 export function Confirm({ text, action = t.delete, onClose, onConfirm }: { text: string; action?: string; onClose(): void; onConfirm(): Promise<void> }) {

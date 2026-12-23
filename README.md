@@ -3,7 +3,7 @@
 Open, self-hostable educational games for children. *Berek* is Polish for the game of tag.
 
 - **Children** pick a game and play, on every device you connected, even offline.
-- **Parents** set a daily limit, and see playing time, what their child knows and what is difficult.
+- **Parents** choose the games, from this repository, other catalogues or made at home with an AI assistant. They set a daily limit, and see playing time, what their child knows and what is difficult.
 - **Authors** build games from a few small building blocks, in any engine or none.
 - **Data stays in the family:** on your devices and your own server. No ads, no tracking.
 

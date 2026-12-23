@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { choose, isLanguage } from '../portal/src/language.ts'
+import { choose, isLanguage } from '../contract/language.ts'
 
 test('language codes are BCP 47 tags in their usual form', () => {
   for (const tag of ['en', 'pl', 'pt-BR', 'zh-Hant', 'csb']) assert.ok(isLanguage(tag), tag)
