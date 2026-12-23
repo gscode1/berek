@@ -1,19 +1,15 @@
-// Turns a game folder into one HTML page that needs no network. It is published inside a JSON file:
+// Turns a game into one HTML page and the files its code asks for. Both are published inside a JSON file:
 // opened directly, an HTML file would run on the portal's own address, outside the sandbox.
+// The policy and the SDK are not in it, because the player adds them (portal/src/page.ts).
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as esbuild from 'esbuild'
-import type { PackedGame, PackedInfo } from '../portal/src/types.ts'
+import type { PackedGame } from '../portal/src/types.ts'
 import { listFiles, root } from './content.ts'
 import type { Site } from './content.ts'
 
 export const MAX_BYTES = 5_000_000
-
-// The player page has the same rules, but a packed game must be just as strict on its own.
-const POLICY =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
-  "media-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:; frame-src 'none'; form-action 'none'; base-uri 'none'"
 
 const TYPES: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
@@ -22,7 +18,7 @@ const TYPES: Record<string, string> = {
 }
 const typeOf = (file: string) => TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
 
-const LIBRARIES: Record<string, string> = { sdk: path.join(root, 'sdk/index.ts'), kit: path.join(root, 'kit/index.ts') }
+const KIT = path.join(root, 'kit')
 
 export const hash = (...parts: (string | Buffer)[]) => {
   const sum = crypto.createHash('sha256')
@@ -33,8 +29,8 @@ export const hash = (...parts: (string | Buffer)[]) => {
 // Keeps code from closing its script element or starting an HTML comment in it.
 const inScript = (code: string, type = '') => `<script${type}>${code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}</script>`
 
-export async function pack(game: Site['games'][number], skills: Site['skills'], { dev = false } = {}): Promise<PackedGame> {
-  const { id, folder, info } = game
+export async function pack({ id, folder, file }: Site['games'][number]): Promise<PackedGame> {
+  if (file) return { format: 1, html: fs.readFileSync(path.join(folder, file), 'utf8'), files: {} }
   const files = listFiles(folder)
 
   const resolve = (from: string, address: string) => {
@@ -62,8 +58,9 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
     setup(build) {
       build.onResolve({ filter: /.*/ }, args => {
         try {
-          if (Object.hasOwn(LIBRARIES, args.path)) return { path: LIBRARIES[args.path] }
-          if (args.importer.startsWith(path.join(root, 'sdk')) || args.importer.startsWith(path.join(root, 'kit'))) return
+          if (args.path === 'sdk') return { path: 'sdk', namespace: 'sdk' }
+          if (args.path === 'kit') return { path: path.join(KIT, 'index.ts') }
+          if (args.importer.startsWith(KIT + path.sep)) return
           if (args.path.startsWith('data:')) return { external: true }
           if (!args.path.startsWith('.') && args.kind !== 'url-token' && args.kind !== 'entry-point')
             return { errors: [{ text: `"${args.path}" is not available; import "sdk", "kit" or a relative path` }] }
@@ -74,6 +71,7 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
           return { errors: [{ text: (error as Error).message }] }
         }
       })
+      build.onLoad({ filter: /.*/, namespace: 'sdk' }, () => ({ contents: 'export const { connect } = window.Berek' }))
     },
   }
   const bundle = async (contents: string, loader: 'js' | 'css', from: string) => {
@@ -129,26 +127,13 @@ export async function pack(game: Site['games'][number], skills: Site['skills'], 
 
   // A file used only by HTML or CSS is already inside the page. JavaScript asks for the rest.
   const wanted = files.filter(file => /^(assets|vendor)\//.test(file) && (!inlined.has(file) || code.some(text => text.includes(file))))
-  const packedInfo: PackedInfo = {
-    id,
-    version: hash(...files.flatMap(file => [file, read(file)])),
-    title: info.title,
-    languages: Object.keys(info.title),
-    skills: Object.fromEntries(info.skills.map(skill => [skill, Object.keys(skills[skill]!.items)])),
-    replaced: Object.fromEntries(info.skills.map(skill => [skill, skills[skill]!.replaced ?? {}])),
+  if (modules.length) {
+    if (!/<\/body>/i.test(html)) throw new Error(`${id}: index.html needs </body>`)
+    html = html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${modules.join('')}\n</body>`)
   }
-  const runtime = {
-    files: Object.fromEntries(wanted.map(file => [file, { type: typeOf(file), data: read(file).toString('base64') }])),
-    skills: packedInfo.skills,
-    languages: packedInfo.languages,
-    dev,
+  return {
+    format: 1,
+    html,
+    files: Object.fromEntries(wanted.map(name => [name, { type: typeOf(name), data: read(name).toString('base64') }])),
   }
-
-  // Our own start of the page comes before any markup of the game, so nothing can run ahead of the
-  // policy. The HTML parser merges the game's own <html> and <head> tags into it.
-  const start = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}">` +
-    inScript(`window.__berek = ${JSON.stringify(runtime)}`)
-  if (!/<\/body>/i.test(html)) throw new Error(`${id}: index.html needs </body>`)
-  html = html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${modules.join('')}\n</body>`)
-  return { info: packedInfo, html: `${start}\n${html}` }
 }

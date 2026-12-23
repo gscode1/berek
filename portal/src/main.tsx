@@ -4,9 +4,9 @@ import { CataloguePage } from './Catalogue.tsx'
 import { loadCatalogue } from './packages.ts'
 import { ParentArea } from './Parents.tsx'
 import './portal.css'
-import { profilesIn } from './profiles.ts'
+import { playerIn, profilesIn } from './profiles.ts'
 import type { DataRecord } from './records.ts'
-import { allRecords } from './store.ts'
+import { allRecords, device } from './store.ts'
 import { isSignedIn, sync, useServer } from './sync.ts'
 import type { Outcome } from './sync.ts'
 import { language, t } from './text.ts'
@@ -20,13 +20,21 @@ function App() {
   const [records, setRecords] = useState<DataRecord[]>()
   const [failed, setFailed] = useState(false)
 
+  // The texts are chosen when the page loads, so a child with another language needs a new page.
+  const show = (found: DataRecord[]) => {
+    const own = playerIn(profilesIn(found))?.data.language
+    if ((device.get('child-language') ?? undefined) === own) return setRecords(found)
+    if (own) device.set('child-language', own)
+    else device.remove('child-language')
+    location.reload()
+  }
   const [outcome, setOutcome] = useState<Outcome>()
   // Shows what is on the device at once, and again when the sync server has answered.
   const reload = async () => {
-    setRecords(await allRecords())
+    show(await allRecords())
     if (!isSignedIn()) return
     setOutcome(await sync())
-    setRecords(await allRecords())
+    show(await allRecords())
   }
   const load = () => {
     setFailed(false)

@@ -2,7 +2,7 @@
 
 Berek is an open, self-hostable portal of educational games for children. TypeScript, static files, and an optional sync server.
 
-`docs/prd.md` is the spec: read it first and use its terms. Parts marked **planned** do not work yet; `docs/contract.md` is the draft of their formats. To make a game, follow `agent-skills/create-game/SKILL.md`.
+`docs/prd.md` is the spec: read it first and use its terms. Parts marked **planned** do not work yet; `docs/contract.md` defines games, ids, languages and catalogues. To make a game, follow `agent-skills/create-game/SKILL.md`.
 
 ## Layout
 

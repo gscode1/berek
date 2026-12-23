@@ -14,25 +14,28 @@ export interface Content {
   problems: string[]
 }
 
-export async function buildContent(settingsFile: string | undefined, { dev = false } = {}): Promise<Content> {
+export async function buildContent(settingsFile: string | undefined): Promise<Content> {
   const site = loadSite(settingsFile)
   const files = new Map<string, Buffer>()
   const problems = [...site.problems]
   const add = (id: string, extension: string, content: Buffer) => {
-    const name = `games/${id}.${hash(content)}.${extension}`
+    const version = hash(content)
+    const name = `games/${id}.${version}.${extension}`
     files.set(name, content)
-    return name
+    return { name, version }
   }
 
   const games = await Promise.all(site.games.map(async game => {
     try {
-      const packed = await pack(game, site.skills, { dev })
+      const packed = await pack(game)
       const content = Buffer.from(JSON.stringify(packed))
       if (content.length > MAX_BYTES) throw new Error(`${game.id}: packed it has ${(content.length / 1e6).toFixed(1)} MB, more than the limit of 5 MB`)
       const { sdk: _, ...info } = game.info
+      const { name: file, version } = add(game.id, 'json', content)
+      const cover = path.join(game.folder, 'cover.webp')
       return {
-        id: game.id, version: packed.info.version, ...info, bytes: content.length,
-        file: add(game.id, 'json', content), cover: add(game.id, 'webp', fs.readFileSync(path.join(game.folder, 'cover.webp'))),
+        id: game.id, version, ...info, bytes: content.length, file,
+        ...(!game.file && fs.existsSync(cover) && { cover: add(game.id, 'webp', fs.readFileSync(cover)).name }),
       }
     } catch (error) {
       problems.push((error as Error).message)

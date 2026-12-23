@@ -2,8 +2,10 @@
   "sdk": 1,
   "title": { "pl": "Świąteczny wyścig" },
   "description": { "pl": "Posłuchaj angielskiego słowa i wjedź gokartem we właściwy obrazek." },
+  "languages": ["pl"],
   "ages": [5, 8],
   "skills": ["english.food", "english.colours", "english.numbers"],
+  "labels": [],
   "authors": ["Berek"],
   "license": "MIT",
   "credits": [

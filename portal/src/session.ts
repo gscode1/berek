@@ -1,22 +1,25 @@
 // One play session: turns the messages of an untrusted game into records.
 import { answerProblem, isObject, MAX_ANSWERS, MAX_SAVE } from '../../sdk/protocol.ts'
-import type { Answer, ItemStatus, PortalMessage } from '../../sdk/protocol.ts'
+import type { Answer, ItemStatus, PortalMessage, SkillItems } from '../../sdk/protocol.ts'
 import { skillProgress } from './progress.ts'
 import { localTime } from './records.ts'
 import type { DataRecord, Round, RoundRecord, SaveRecord } from './records.ts'
-import type { PackedInfo } from './types.ts'
 
 const SAVE_INTERVAL = 1000
 const MIN_SECONDS = 5 // a shorter round without answers is not worth storing
 const MAX_ROUNDS = 200 // a game that starts more in one session is broken or hostile
 const PAUSE_TIMEOUT = 500
+const TICK = 15 // seconds between two writes of the playing time
 
 interface Options {
-  info: PackedInfo
+  /** From the catalogue, never from the game itself. */
+  info: { id: string; version: string; skills: SkillItems; /** Replaced item ids by skill. */ replaced: Record<string, Record<string, string>> }
   profile: string
   language: string
   send(message: PortalMessage): void
   put(record: DataRecord): Promise<unknown>
+  /** Adds whole seconds of playing time. */
+  addTime(seconds: number): Promise<unknown>
   load(): Promise<DataRecord[]>
   onConnect(): void
   /** The device refused to store something, for example because it is full. */
@@ -25,7 +28,7 @@ interface Options {
 
 export type Session = ReturnType<typeof createSession>
 
-export function createSession({ info, profile, language, send, put, load, onConnect, onFailure }: Options) {
+export function createSession({ info, profile, language, send, put, addTime, load, onConnect, onFailure }: Options) {
   let round: RoundRecord | undefined
   let rounds = 0
   let paused = false
@@ -36,16 +39,32 @@ export function createSession({ info, profile, language, send, put, load, onConn
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let onPaused: (() => void) | undefined
   let writing: Promise<unknown> = Promise.resolve()
+  let timer: ReturnType<typeof setInterval> | undefined
+  let shownSince = 0
+  let shown = 0 // seconds the game was visible and not paused, and not yet stored
 
   const base = () => ({ profile, updated: new Date().toISOString() })
   /** Tells whether the record was stored. */
-  const write = (record: DataRecord): Promise<boolean> => {
-    const written = writing.then(() => put(record)).then(() => true, () => {
+  const write = (record: DataRecord) => store(() => put(record))
+  const store = (action: () => Promise<unknown>): Promise<boolean> => {
+    const written = writing.then(action).then(() => true, () => {
       onFailure()
       return false
     })
     writing = written
     return written
+  }
+
+  /** Playing time belongs to Berek and does not depend on what the game reports. */
+  function countShown() {
+    const time = performance.now()
+    // A much longer step means that the device slept.
+    if (timer && !paused) shown += Math.min((time - shownSince) / 1000, 2 * TICK)
+    shownSince = time
+    const seconds = Math.floor(shown)
+    if (!seconds) return
+    shown -= seconds
+    void store(() => addTime(seconds))
   }
 
   function countTime() {
@@ -147,6 +166,12 @@ export function createSession({ info, profile, language, send, put, load, onConn
   }
 
   return {
+    /** The game is on the screen. */
+    begin() {
+      if (timer) return
+      shownSince = performance.now()
+      timer = setInterval(countShown, TICK * 1000)
+    },
     receive(message: unknown) {
       if (isObject(message) && typeof message.type === 'string' && Object.hasOwn(handlers, message.type)) void handlers[message.type]!(message)
     },
@@ -154,6 +179,7 @@ export function createSession({ info, profile, language, send, put, load, onConn
     async pause() {
       if (!paused) {
         countTime()
+        countShown()
         paused = true
         flushSave() // the page may be gone before the game answers
         const answered = new Promise<void>(resolve => (onPaused = resolve))
@@ -167,11 +193,12 @@ export function createSession({ info, profile, language, send, put, load, onConn
     resume() {
       if (!paused) return
       paused = false
-      playedSince = performance.now()
+      playedSince = shownSince = performance.now()
       send({ type: 'resume' })
     },
     async exit() {
       await this.pause()
+      clearInterval(timer)
       closeRound(false)
       await writing
     },

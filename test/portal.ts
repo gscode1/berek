@@ -73,7 +73,7 @@ async function run(type: BrowserType, built: string) {
   round.answers.forEach((item: any, i: number) => item.correct ||
     assert.ok(round.answers.slice(i + 1).some((later: any) => later.item === item.item && later.correct), 'a missed question comes back'))
   assert.equal(round.answers.filter((item: any) => !item.correct).length, 2)
-  assert.deepEqual(first.map(record => record.kind).sort(), ['profile', 'round', 'save'])
+  assert.deepEqual(first.map(record => record.kind).filter(kind => kind !== 'play').sort(), ['profile', 'round', 'save'])
   log('a round is played without any form, and stored')
 
   // Pause, leave in the middle of a round, and come back.
@@ -169,6 +169,70 @@ async function run(type: BrowserType, built: string) {
   assert.equal(bad.data.answers.length, 1)
   assert.deepEqual(Object.keys(bad.data.answers[0]).sort(), ['choices', 'correct', 'item', 'skill', 'time'])
   log('the hostile game reached nothing, and its malformed messages were dropped')
+
+  // A game from elsewhere, which did not go through our packer: no policy, and it claims to be another game.
+  const victim = after.find(record => record.id.endsWith(`:${GAME}`))
+  const attack = `<!DOCTYPE html><html><head><script>
+    const base = document.baseURI
+    const results = []
+    const post = message => parent.postMessage(message, '*')
+    addEventListener('message', ({ data }) => {
+      if (data.type !== 'connected') return
+      results.push('saved ' + JSON.stringify(data.saved))
+      post({ type: 'save', call: 1, json: '"stolen"', id: '${GAME}', game: '${GAME}' })
+      post({ type: 'startRound' })
+      post({ type: 'answer', answer: { skill: 'math.multiplication', item: '2x2', correct: true, choices: 0 } })
+      post({ type: 'endRound' })
+    })
+    async function run() {
+      const blocked = action => action().then(() => 'ESCAPED', () => 'blocked')
+      results.push('fetch ' + await blocked(() => fetch(new URL('probe-forged', base), { mode: 'no-cors' })))
+      results.push('image ' + await blocked(() => new Promise((done, fail) => Object.assign(new Image(), { onload: done, onerror: fail, src: new URL('icon-192.png?probe-forged', base) }))))
+      post({ type: 'connect', version: 1 })
+      setTimeout(() => { document.body.textContent = results.join('; ') }, 500)
+    }
+    addEventListener('load', run)
+  </script></head><body></body></html>`
+  const forged = { format: 1, html: attack, files: {}, info: { id: GAME, version: 'x', title: { en: 'x' }, languages: ['en'], skills: { 'math.multiplication': ['2x2'] }, replaced: {} } }
+  fs.writeFileSync(path.join(folder, 'games/smith_forged.1.json'), JSON.stringify(forged))
+  catalogue.games.push({ id: 'smith_forged', version: '1', file: 'games/smith_forged.1.json', bytes: 1, title: { en: 'Forged' }, description: {}, languages: [], skills: [], authors: [], license: '', credits: [] })
+  fs.writeFileSync(catalogueFile, JSON.stringify(catalogue))
+  site.requests.length = 0
+  await page.goto(`${site.url}player.html?game=smith_forged`)
+  await page.frameLocator('iframe').getByText('saved').waitFor()
+  assert.equal(await page.frameLocator('iframe').locator('body').textContent(), 'fetch blocked; image blocked; saved null')
+  assert.deepEqual(site.requests.filter(request => request.includes('probe')), [])
+  const later = await records(page)
+  assert.deepEqual(later.find(record => record.id === victim.id), victim, 'the save of the other game is untouched')
+  assert.equal(later.find(record => record.id.endsWith(':smith_forged')).data.state, 'stolen', 'it can only write its own')
+  assert.ok(later.filter(record => record.kind === 'round' && record.data.game === 'smith_forged').every(record => !record.data.answers.length), 'it cannot report a skill it does not have')
+  log('a hostile file that skipped our packer cannot reach the network or another game')
+
+  // A plain page without the SDK.
+  await page.goto(`${site.url}player.html?game=local-plain`)
+  await page.locator('#message').waitFor({ state: 'hidden' })
+  await page.frameLocator('iframe').locator('#count').click()
+  assert.equal(await page.frameLocator('iframe').locator('#count').textContent(), '1')
+  await page.waitForTimeout(1600)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const played = async () => (await records(page)).filter(record => record.kind === 'play').reduce((sum, record) => sum + (record.data.games['local-plain'] ?? 0), 0)
+  await page.waitForTimeout(700)
+  const seconds = await played()
+  assert.ok(seconds >= 1 && seconds <= 4, `${seconds} s`)
+  await page.getByRole('link', { name: 'All games' }).click()
+  await page.locator('.game', { hasText: 'Plain game' }).getByText('Age not given').waitFor()
+  await openParents(page)
+  await page.locator('.played tr', { hasText: 'Plain game' }).waitFor()
+  log('a plain HTML file plays, and its time is counted')
+
+  // The language of one child.
+  await page.getByRole('button', { name: 'Change name, picture or language' }).click()
+  await page.getByLabel('Language of Berek and the games').selectOption('pl')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByText('Dla dorosłych').waitFor()
+  await page.goto(`${site.url}player.html?game=lantern-night`)
+  await page.frameLocator('iframe').locator('html[lang=pl]').waitFor()
+  log('a child can have an own language')
 
   // Opened at its own address, a packed game must not run as a page of the portal.
   await page.goto(site.url)

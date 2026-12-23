@@ -5,8 +5,10 @@
     "en": "Work out the answer, lay a plank and bring an animal across the river.",
     "pl": "Oblicz wynik, połóż deskę i przeprowadź zwierzaka przez rzekę."
   },
+  "languages": ["en", "pl"],
   "ages": [7, 10],
   "skills": ["math.multiplication"],
+  "labels": [],
   "authors": ["Berek"],
   "license": "MIT",
   "credits": [

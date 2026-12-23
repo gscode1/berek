@@ -2,14 +2,22 @@ import { useEffect, useState } from 'preact/hooks'
 import { Dialog } from './Dialog.tsx'
 import type { PageProps } from './main.tsx'
 import { removeOffline, savedGames, saveOffline } from './packages.ts'
+import { fitting } from './language.ts'
 import { PlayerEditor } from './PlayerEditor.tsx'
+import { playerIn } from './profiles.ts'
 import { device } from './store.ts'
-import { language, languageName, localized, t } from './text.ts'
+import { languageName, localized, t, wanted } from './text.ts'
 import type { CatalogueGame } from './types.ts'
 
 /** The part of a skill id before the first dot, after the prefix for private skills. */
-const subjectsOf = (game: CatalogueGame) => [...new Set(game.skills.map(skill => skill.replace(/^local-/, '').split('.')[0]!))]
+const subjectsOf = (game: CatalogueGame) =>
+  game.skills.length ? [...new Set(game.skills.map(skill => skill.replace(/^local-/, '').split('.')[0]!))] : [game.subject ?? '']
 const subjectName = (id: string) => (id ? t.subjects[id] ?? id[0]!.toUpperCase() + id.slice(1) : t.freePlay)
+
+/** Whether the child can play it in the language that comes first. */
+const speaks = ({ languages }: CatalogueGame) => !languages.length || fitting(wanted[0]!, languages) !== undefined
+
+const agesText = ({ ages }: CatalogueGame) => (!ages ? t.agesUnknown : ages[1] === 99 ? t.agesFrom(ages[0]) : `${t.ages} ${ages.join('–')}`)
 
 const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
 const isAppleTouch = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
@@ -35,15 +43,15 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
   const refreshSaved = () => savedGames().then(setSaved)
   useEffect(() => void refreshSaved(), [])
 
-  const player = profiles.find(profile => profile.id === device.get('profile')) ?? profiles[0]
-  const subjects = [...new Set(catalogue.games.flatMap(game => (game.skills.length ? subjectsOf(game) : [''])))]
-  const speaks = (game: CatalogueGame) => Number(Object.hasOwn(game.title, language))
+  const player = playerIn(profiles)
+  const subjects = [...new Set(catalogue.games.flatMap(subjectsOf))]
   const games = catalogue.games
-    .filter(game => subject === undefined || (subject ? subjectsOf(game).includes(subject) : !game.skills.length))
-    .filter(game => !age || (age >= game.ages[0] && age <= game.ages[1]))
-    .sort((a, b) => speaks(b) - speaks(a))
-  const from = Math.min(...catalogue.games.map(game => game.ages[0]))
-  const to = Math.max(...catalogue.games.map(game => game.ages[1]))
+    .filter(game => subject === undefined || subjectsOf(game).includes(subject))
+    .filter(game => !age || !game.ages || (age >= game.ages[0] && age <= game.ages[1]))
+    .sort((a, b) => Number(speaks(b)) - Number(speaks(a)))
+  const ages = catalogue.games.flatMap(game => game.ages ?? [])
+  const from = Math.min(...ages)
+  const to = Math.min(Math.max(...ages), 18) // above that the exact year does not matter
 
   return (
     <>
@@ -106,13 +114,13 @@ function GameCard({ game, saved, online, onSaved }: {
   return (
     <li class={playable ? 'game' : 'game away'}>
       <a href={playable ? `player.html?game=${game.id}` : undefined} aria-disabled={!playable}>
-        <img src={game.cover} alt="" width="640" height="360" />
+        {game.cover ? <img src={game.cover} alt="" width="640" height="360" /> : <span class="cover" aria-hidden="true">{[...localized(game.title)][0]}</span>}
         <h2>{localized(game.title)}</h2>
         <p>{localized(game.description)}</p>
       </a>
       <div class="facts">
-        <span>{t.ages} {game.ages.join('–')}</span>
-        {!Object.hasOwn(game.title, language) && <span>{Object.keys(game.title).map(languageName).join(', ')}</span>}
+        <span>{agesText(game)}</span>
+        {!speaks(game) && <span>{game.languages.map(languageName).join(', ')}</span>}
         {!playable && <span>{t.needsNetwork}</span>}
         <button aria-pressed={saved} disabled={busy || !online} onClick={toggle}>
           {busy ? t.saving : saved ? `✓ ${t.savedOffline}` : t.saveOffline}

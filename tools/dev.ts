@@ -12,7 +12,7 @@ const TYPES: Record<string, string> = { json: 'application/json', webp: 'image/w
 let content: Content | undefined
 let shown = ''
 async function refresh() {
-  content = await buildContent(values.site, { dev: true })
+  content = await buildContent(values.site)
   const text = content.problems.join('\n')
   if (text !== shown) console.log(text || 'All problems are solved.')
   shown = text

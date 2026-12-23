@@ -5,8 +5,10 @@
     "en": "Add the numbers, light the lanterns and wake up the town.",
     "pl": "Dodawaj, zapalaj lampiony i rozświetl miasteczko."
   },
+  "languages": ["en", "pl"],
   "ages": [5, 7],
   "skills": ["math.addition"],
+  "labels": [],
   "authors": ["Berek"],
   "license": "MIT",
   "credits": [

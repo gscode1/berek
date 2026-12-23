@@ -1,5 +1,6 @@
 // The author's page: a game in the real player, next to a live list of what it reports.
 // It is served by `npm run dev` only and is not part of the published site.
+import { playTime } from './playtime.ts'
 import type { RoundRecord } from './records.ts'
 import { allRecords, deleteEverything, device } from './store.ts'
 import type { Catalogue } from './types.ts'
@@ -26,8 +27,8 @@ async function open() {
 }
 find('reload').onclick = open
 
-const { languages }: Catalogue = await (await fetch('catalogue.json')).json()
-for (const code of languages) {
+const { languages, games }: Catalogue = await (await fetch('catalogue.json')).json()
+for (const code of new Set([...languages, ...games.find(({ id }) => id === game)?.languages ?? []])) {
   const button = document.createElement('button')
   button.textContent = code
   button.onclick = () => {
@@ -50,7 +51,9 @@ function line(text: string, className = '') {
 
 let shown = ''
 setInterval(async () => {
-  const rounds = (await allRecords()).filter((record): record is RoundRecord => record.kind === 'round' && record.data.game === game)
+  const records = await allRecords()
+  find('time').textContent = `Playing time today: ${playTime(records).find(played => played.game === game)?.today ?? 0} s, written on pause and every 15 s`
+  const rounds = records.filter((record): record is RoundRecord => record.kind === 'round' && record.data.game === game)
   const text = JSON.stringify(rounds)
   if (text === shown) return
   shown = text

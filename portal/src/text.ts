@@ -1,3 +1,4 @@
+import { choose } from './language.ts'
 import { device } from './store.ts'
 import type { Text } from './types.ts'
 
@@ -22,6 +23,8 @@ const en = {
   save: 'Save',
   close: 'Close',
   ages: 'Ages',
+  agesFrom: (from: number) => `Ages ${from} and up`,
+  agesUnknown: 'Age not given',
   all: 'All',
   anyAge: 'Any age',
   age: 'Age',
@@ -58,9 +61,12 @@ const en = {
   howItWorks: 'How is this worked out?',
   howItWorksText: 'An item is known after enough correct answers on at least two days since the last mistake. It is difficult if it went wrong in two of the last five rounds that asked it. Everything else is being learned. “To review” means it is time to ask again, so that it is not forgotten.',
   playTime: 'Play time',
+  playTimeText: 'Only time in Berek, while a game is visible and not paused.',
+  today: 'Today',
+  lastPlayed: 'Last played',
+  game: 'Game',
   last7: 'Last 7 days',
   last30: 'Last 30 days',
-  rounds: 'rounds',
   minutes: 'min',
   recentRounds: 'Recent rounds',
   unfinished: 'not finished',
@@ -84,7 +90,7 @@ const en = {
   keepBackup: 'The backup',
   installTitle: 'Home screen',
   installSteps: 'The installed app may start with empty data. So: 1. Download a backup here. 2. In Safari tap Share, then “Add to Home Screen”. 3. Open the new icon, go to “For parents” and restore the backup.',
-  editPlayer: 'Change name or picture',
+  editPlayer: 'Change name, picture or language',
   deletePlayer: 'Delete this player',
   deletePlayerSure: (name: string) => `Delete ${name} with all results and saved games? Only a backup can bring them back.`,
   deleteAll: 'Delete all data',
@@ -119,6 +125,9 @@ const en = {
   cancel: 'Cancel',
   delete: 'Delete',
   language: 'Language',
+  playerLanguage: 'Language of Berek and the games',
+  sameAsDevice: 'As on this device',
+  languageHint: 'This player has an own language, which goes first.',
   licenses: 'Authors and licences',
   subjects: { math: 'Maths', english: 'English' } as Text,
 }
@@ -144,6 +153,8 @@ const pl: Texts = {
   save: 'Zapisz',
   close: 'Zamknij',
   ages: 'Wiek',
+  agesFrom: from => `Od ${from} lat`,
+  agesUnknown: 'Wiek nie podany',
   all: 'Wszystkie',
   anyAge: 'Każdy wiek',
   age: 'Wiek',
@@ -179,9 +190,12 @@ const pl: Texts = {
   howItWorks: 'Jak to jest liczone?',
   howItWorksText: 'Dziecko coś umie, gdy od ostatniego błędu odpowiedziało dobrze wystarczająco wiele razy w co najmniej dwóch różnych dniach. Trudne jest to, co poszło źle w dwóch z ostatnich pięciu rund z tym pytaniem. Reszty dziecko się uczy. „Do powtórki” oznacza, że pora zapytać ponownie, żeby nie zapomniało.',
   playTime: 'Czas gry',
+  playTimeText: 'Tylko czas w Berku, gdy gra jest widoczna i nie ma pauzy.',
+  today: 'Dzisiaj',
+  lastPlayed: 'Ostatnio',
+  game: 'Gra',
   last7: 'Ostatnie 7 dni',
   last30: 'Ostatnie 30 dni',
-  rounds: 'rundy',
   minutes: 'min',
   recentRounds: 'Ostatnie rundy',
   unfinished: 'nieskończona',
@@ -205,7 +219,7 @@ const pl: Texts = {
   keepBackup: 'Z kopii',
   installTitle: 'Ekran początkowy',
   installSteps: 'Zainstalowana aplikacja może zacząć z pustymi danymi. Dlatego: 1. Pobierz tutaj kopię zapasową. 2. W Safari dotknij Udostępnij, a potem „Do ekranu początkowego”. 3. Otwórz nową ikonę, wejdź do „Dla rodziców” i przywróć kopię.',
-  editPlayer: 'Zmień imię lub obrazek',
+  editPlayer: 'Zmień imię, obrazek lub język',
   deletePlayer: 'Usuń tego gracza',
   deletePlayerSure: name => `Usunąć gracza ${name} ze wszystkimi wynikami i zapisami gier? Przywróci je tylko kopia zapasowa.`,
   deleteAll: 'Usuń wszystkie dane',
@@ -240,21 +254,22 @@ const pl: Texts = {
   cancel: 'Anuluj',
   delete: 'Usuń',
   language: 'Język',
+  playerLanguage: 'Język Berka i gier',
+  sameAsDevice: 'Taki jak na urządzeniu',
+  languageHint: 'Ten gracz ma własny język, który ma pierwszeństwo.',
   licenses: 'Autorzy i licencje',
   subjects: { math: 'Matematyka', english: 'Angielski' },
 }
 
 const texts: Record<string, Texts> = { en, pl }
 
-export function currentLanguage(offered: string[] = Object.keys(texts)): string {
-  const wanted = [device.get('language'), ...navigator.languages.map(code => code.slice(0, 2)), 'en']
-  return wanted.find(code => code && offered.includes(code)) ?? offered[0]!
-}
+/** Languages this child can use, best first: the child's own, the choice for this device, those of the browser, English. */
+export const wanted = [device.get('child-language'), device.get('language'), ...navigator.languages, 'en'].filter(tag => tag !== null)
 
-export const language = currentLanguage()
+export const language = choose(wanted, Object.keys(texts))!
 export const t = texts[language]!
 
-/** The text in the interface language, or the closest one there is. */
-export const localized = (text: Text) => text[language] ?? text.en ?? Object.values(text)[0] ?? ''
+/** The text in the best language there is. */
+export const localized = (text: Text) => text[choose(wanted, Object.keys(text)) ?? ''] ?? ''
 
 export const languageName = (code: string) => new Intl.DisplayNames([language], { type: 'language' }).of(code) ?? code

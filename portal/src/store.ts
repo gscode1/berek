@@ -1,5 +1,6 @@
 // All data on this device: records in IndexedDB, small choices in localStorage.
-import type { DataRecord } from './records.ts'
+import { localTime } from './records.ts'
+import type { DataRecord, PlayRecord } from './records.ts'
 
 /** What the sync server has not seen yet: a changed record, or a deleted profile. */
 export interface Unsent {
@@ -55,6 +56,16 @@ export const putPlayed = (record: DataRecord) => transaction('readwrite', async 
   records.put(record)
   unsent.put({ id: record.id })
 })
+/** Adds to the time a child has played a game today on this device. */
+export const addPlayTime = (profile: string, game: string, seconds: number) => transaction('readwrite', async (records, unsent) => {
+  if (!(await wait(records.get(profile)))) return
+  const day = localTime(new Date()).slice(0, 10)
+  const id = `${profile}:time.${deviceId()}.${day}`
+  const games = { ...(await wait<PlayRecord | undefined>(records.get(id)))?.data.games }
+  games[game] = (games[game] ?? 0) + seconds
+  records.put({ id, profile, kind: 'play', updated: now(), data: { day, games } } satisfies PlayRecord)
+  unsent.put({ id })
+})
 export const deleteProfile = (id: string) => transaction('readwrite', async (records, unsent) => {
   await removeProfile(id, records, unsent)
   // While signed out, a player is deleted from this device only.
@@ -89,12 +100,17 @@ export const applySync = (sent: { records: DataRecord[]; deleted: string[] }, re
     }
   })
 
-type Choice = 'profile' | 'language' | 'install-hint' | 'account' | 'token' | 'since'
+type Choice = 'profile' | 'language' | 'child-language' | 'install-hint' | 'account' | 'token' | 'seen' | 'id'
 /** Choices that belong to the device and are not part of a backup. */
 export const device = {
   get: (name: Choice) => localStorage.getItem(`berek-${name}`),
   set: (name: Choice, value: string) => localStorage.setItem(`berek-${name}`, value),
   remove: (name: Choice) => localStorage.removeItem(`berek-${name}`),
+}
+
+function deviceId() {
+  if (!device.get('id')) device.set('id', crypto.randomUUID().slice(0, 8))
+  return device.get('id')!
 }
 
 export const now = () => new Date().toISOString()

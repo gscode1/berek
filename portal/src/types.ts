@@ -20,43 +20,40 @@ export interface Credit {
   license?: string
 }
 
-/** The contents of game.json. */
+/** The contents of game.json, with defaults for what is missing. */
 export interface GameInfo {
   sdk: number
   title: Text
   description: Text
-  ages: [number, number]
+  /** What a child must understand to play. Empty if nothing has to be read or understood. */
+  languages: string[]
+  /** 99 means no upper age. */
+  ages?: [number, number]
   skills: string[]
+  /** Only for a game that teaches something without reporting answers. */
+  subject?: string
+  /** What a parent should know. Missing means that nobody said. */
+  labels?: string[]
   authors: string[]
   license: string
   credits: Credit[]
 }
 
-/** What the player needs to run a game. */
-export interface PackedInfo {
-  id: string
-  /** Hash of the game's folder. An SDK update does not change it. */
-  version: string
-  title: Text
-  languages: string[]
-  /** Item ids by skill id. */
-  skills: Record<string, string[]>
-  /** By skill id: item ids that proved wrong, and their replacements. */
-  replaced: Record<string, Record<string, string>>
-}
-
-/** The contents of a packed file. */
+/** The contents of a packed file. It holds only the game: what it says about itself is never used. */
 export interface PackedGame {
-  info: PackedInfo
+  format: number
   html: string
+  /** Files that code asks for with asset(), by path. */
+  files: Record<string, { type: string; data: string }>
 }
 
 export interface CatalogueGame extends Omit<GameInfo, 'sdk'> {
   id: string
+  /** Hash of the packed file. */
   version: string
   /** Address of the packed file. Changes whenever the file changes. */
   file: string
-  cover: string
+  cover?: string
   bytes: number
 }
 

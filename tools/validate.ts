@@ -34,19 +34,19 @@ function webpSize(file: Buffer): [number, number] | null {
   return kind === 'VP8X' ? [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1] : null
 }
 
-export function gameProblems({ folder }: Site['games'][number]): string[] {
+export function gameProblems({ folder, file: single }: Site['games'][number]): string[] {
   const problems: string[] = []
-  const files = listFiles(folder)
-  const size = webpSize(fs.readFileSync(path.join(folder, 'cover.webp')))
-  if (String(size) !== '640,360') problems.push(`cover.webp must be 640x360, not ${size ? size.join('x') : 'another format'}`)
+  const files = single ? [single] : listFiles(folder)
+  const size = files.includes('cover.webp') && webpSize(fs.readFileSync(path.join(folder, 'cover.webp')))
+  if (size !== false && String(size) !== '640,360') problems.push(`cover.webp must be 640x360, not ${size ? size.join('x') : 'another format'}`)
   if (files.some(file => file.startsWith('vendor/')) && !files.some(file => /^vendor\/.*licen[cs]e/i.test(file)))
     problems.push('vendor/ needs the licence text of each library')
   for (const file of files) {
-    if (!/^(index\.html|game\.json|cover\.webp|README\.md|(src|assets|vendor)\/.+)$/.test(file) && !/^[^/]+\.(js|ts|css)$/.test(file))
+    if (file !== single && !/^(index\.html|game\.json|cover\.webp|README\.md|(src|assets|vendor)\/.+)$/.test(file) && !/^[^/]+\.(js|ts|css)$/.test(file))
       problems.push(`${file}: keep code in src/, media in assets/ and libraries in vendor/`)
     if (file.startsWith('vendor/') || !/\.(html|js|ts|css|svg)$/.test(file)) continue
     fs.readFileSync(path.join(folder, file), 'utf8').split('\n').forEach((line, i) => {
-      if (line.length > MAX_LINE) problems.push(`${file}:${i + 1}: a line of ${line.length} characters is not readable`)
+      if (!single && line.length > MAX_LINE) problems.push(`${file}:${i + 1}: a line of ${line.length} characters is not readable`)
       for (const [pattern, reason] of FORBIDDEN) if (pattern.test(line)) problems.push(`${file}:${i + 1}: ${reason}`)
     })
   }

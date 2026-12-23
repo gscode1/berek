@@ -1,10 +1,13 @@
 // The one record shape used for storage, backups and sync, and the check for records from outside.
 import { answerProblem, isObject, MAX_ANSWERS, MAX_SAVE } from '../../sdk/protocol.ts'
 import type { Answer } from '../../sdk/protocol.ts'
+import { isLanguage } from './language.ts'
 
 export interface Profile {
   nickname: string
   picture: string
+  /** Language of Berek and the games for this child. Without it, the one of the device. */
+  language?: string
 }
 
 export interface RoundAnswer extends Answer {
@@ -31,8 +34,16 @@ export interface Save {
   state: unknown
 }
 
+/** What one child played on one device in one day. Only that device writes it, so devices never overwrite each other. */
+export interface Play {
+  /** Local date, "2026-12-23". */
+  day: string
+  /** Seconds for each game. */
+  games: Record<string, number>
+}
+
 interface Base {
-  /** UUID; for a save "<profile>:<game>". */
+  /** UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>". */
   id: string
   /** For a profile record its own id. */
   profile: string
@@ -42,12 +53,17 @@ interface Base {
 export type ProfileRecord = Base & { kind: 'profile'; data: Profile }
 export type RoundRecord = Base & { kind: 'round'; data: Round }
 export type SaveRecord = Base & { kind: 'save'; data: Save }
-export type DataRecord = ProfileRecord | RoundRecord | SaveRecord
+export type PlayRecord = Base & { kind: 'play'; data: Play }
+export type DataRecord = ProfileRecord | RoundRecord | SaveRecord | PlayRecord
 
 export const MAX_NICKNAME = 20
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-const GAME = /^[a-z0-9-]{1,40}$/
+/** A game from another catalogue has the id of the catalogue in front. */
+const GAME = /^([a-z0-9-]{2,20}_)?[a-z0-9-]{1,40}$/
+const DATE = /^\d{4}-\d\d-\d\d$/
+/** The same as on the server, which refuses a whole request for one bad id. */
+const ID = /^[0-9a-f-]{36}(:[a-z0-9._-]{1,80})?$/
 const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/
 const LOCAL = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/
 
@@ -66,11 +82,16 @@ function isRoundAnswer(value: unknown): value is RoundAnswer {
 export function isRecord(value: unknown): value is DataRecord {
   if (!isObject(value) || !isObject(value.data)) return false
   const { id, profile, kind, updated, data } = value
-  if (typeof id !== 'string' || typeof profile !== 'string' || !UUID.test(profile) || !isTime(updated, UTC)) return false
-  if (kind === 'profile') return id === profile && isShort(data.nickname, MAX_NICKNAME) && isShort(data.picture, 20)
+  if (typeof id !== 'string' || !ID.test(id) || typeof profile !== 'string' || !UUID.test(profile) || !isTime(updated, UTC)) return false
+  if (!UUID.test(id) && !id.startsWith(`${profile}:`)) return false
+  if (kind === 'profile') return id === profile && isShort(data.nickname, MAX_NICKNAME) && isShort(data.picture, 20) && (data.language === undefined || isLanguage(data.language))
+  if (kind === 'play') return isTime(data.day, DATE) && new RegExp(`^${profile}:time\\.[0-9a-f]{8}\\.${data.day}$`).test(id) && isObject(data.games) &&
+    Object.entries(data.games).every(([game, seconds]) => GAME.test(game) && typeof seconds === 'number' && seconds >= 0 && seconds <= 90_000)
+  // A newer version of Berek made it. It is kept as it is, because it would not be sent again.
+  if (kind !== 'round' && kind !== 'save') return typeof kind === 'string' && /^[a-z]{1,20}$/.test(kind) && JSON.stringify(data).length <= MAX_SAVE
   if (typeof data.game !== 'string' || !GAME.test(data.game) || !isShort(data.version, 40)) return false
   if (kind === 'save') return id === `${profile}:${data.game}` && data.state !== undefined && JSON.stringify(data.state).length <= MAX_SAVE
-  return kind === 'round' && UUID.test(id) && isTime(data.start, LOCAL) &&
+  return UUID.test(id) && isTime(data.start, LOCAL) &&
     typeof data.seconds === 'number' && data.seconds >= 0 && data.seconds < 1e6 &&
     typeof data.completed === 'boolean' && typeof data.ignored === 'boolean' &&
     Array.isArray(data.answers) && data.answers.length <= MAX_ANSWERS && data.answers.every(isRoundAnswer)

@@ -2,3 +2,9 @@
 interface Navigator {
   standalone?: boolean
 }
+
+// The SDK as one script, bundled by tools/vite.ts.
+declare module 'virtual:sdk' {
+  const code: string
+  export default code
+}

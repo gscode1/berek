@@ -5,7 +5,7 @@ Berek is Polish for the playground game of tag. It is an open-source, self-hoste
 Status, 2026-12-23:
 
 - **Built:** versions 1.0, 1.1 and 2. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
-- **Planned:** version 3, the family server. Everything about it is marked **planned** and does not work yet. [contract.md](contract.md) is the draft of its formats.
+- **Partly built:** version 3, the family server. Step 9 of section 12 is done: any HTML game, playing time, and a language for each child. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
 
 ## 1. Summary
 
@@ -44,7 +44,7 @@ There is no analytics, so success is judged by a test with 5-10 families and by 
 | Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3, planned: family server | Later |
 |---|---|---|---|---|
 | Two polished games: maths and monkey race | `create-game` skill and documentation | Parent accounts, one-time login code | Parent password, connected devices | Live multiplayer |
-| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game, daily limits | Classes and teachers |
+| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game (done), daily limits | Classes and teachers |
 | Several child profiles per device | Self-hosting with own games and skills | Account export and deletion | Adding games in the browser: own files and catalogues | Skills from other catalogues |
 | Saved games, item states and reviews | 1-2 more games made by us | | One-file games, a language for each child | |
 | Offline play and home-screen install | | | Ready-made container image | |
@@ -68,7 +68,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 ### Parents (1.0)
 
 - **R6.** For each skill, items are shown as *difficult*, *learning* or *known*, with the number of answers behind each and whether a review is due. Difficult items are sorted by recent mistakes.
-- **R7.** Common wrong answers, rounds and play time over 7 and 30 days.
+- **R7.** Common wrong answers and recent rounds. Playing time is R22 and R27.
 - **R8.** A round can be marked "not my child". It is then ignored but not deleted.
 - **R9.** Export, import and delete all data.
 - **R10.** The parent area has a simple adult check. It stops young children deleting data by accident; it is not a security feature.
@@ -87,7 +87,9 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
-### Family server (3, planned)
+### Family server (3)
+
+R22, R27, R32 and R33 are built. The others are **planned**.
 
 Where these differ from the requirements above, these replace them once they are built.
 
@@ -178,13 +180,13 @@ The Node version and SQLite library are chosen when version 2 starts.
 
 ### Isolation
 
-Games are untrusted code. Each runs as one file in a strict sandbox:
+Games are untrusted code. Each runs as one page in a strict sandbox:
 
-**Planned:** today the packer writes the policy, SDK, id and skills into each packed game. That is safe only while we pack every game. Before games from elsewhere are accepted, the player adds these itself and ignores what the file says, and the automated checks include a hostile game that did not go through our packer.
+- **Trust:** a packed file holds only the game. The player adds the policy, the SDK and the skills before the game's first line, and takes everything else about it from the catalogue. The automated checks include a hostile file that did not go through our packer.
 
 - **Loading:** `player.html` reads the packed game from the portal's cache and sets it as the iframe's `srcdoc`. The iframe must not load the game by URL, because a sandboxed frame bypasses the service worker and would fail offline.
 - **Sandbox:** `sandbox="allow-scripts"`, without `allow-same-origin`. The game cannot reach the portal's data, another game's data or browser storage.
-- **Policies:** the game inherits the content security policy of the page that opens it. Only `player.html` allows inline scripts; every other page forbids them. `player.html` stays small and never inserts text from games, profiles or imports as HTML. Policies are set with meta tags, so any static host works.
+- **Policies:** the player puts a strict content security policy at the start of the game's page, and the game also inherits the one of `player.html`. Only `player.html` allows inline scripts; every other page forbids them. `player.html` stays small and never inserts text from games, profiles or imports as HTML. Policies are set with meta tags, so any static host works.
 - **Network:** the game may read only `data:` and `blob:` addresses, which hold its own packed files. `frame-src 'none'` in the player stops a game from navigating its frame elsewhere.
 - **Messages:** the player accepts messages only from the game's own window, and checks and limits every one. The game id and profile come from the player, never from a message. Each start uses a new iframe.
 
@@ -198,7 +200,7 @@ One domain is enough, which keeps self-hosting simple.
 
 ## 5. Game package
 
-This is what works today. **Planned:** [contract.md](contract.md) replaces the format, makes most fields optional and also accepts a single HTML file. Existing games stay valid.
+Sections 1 and 4 of [contract.md](contract.md) define the format and every field. This section adds the rules for games in this repository. A private game needs only a title: `games/local-<name>.html` with a `<title>` is a whole game, and in a folder all fields of `game.json` except `title` may be missing.
 
 ```text
 games/<id>/
@@ -213,7 +215,7 @@ games/<id>/
 - `<id>` is lowercase letters, digits and hyphens, at most 40 characters, and permanent.
 - Code is readable, not minified, except in `vendor/`.
 - Paths are relative. HTML and CSS refer to files normally; JavaScript gets a file's address from `asset()`.
-- The SDK and kit are imported as `sdk` and `kit`. The packer includes them.
+- The SDK and kit are imported as `sdk` and `kit`. The packer includes the kit, and the player adds the SDK.
 - Limits: 5 MB per packed game. No external requests.
 
 ```json
@@ -224,8 +226,10 @@ games/<id>/
     "en": "Work out the answer and build the bridge.",
     "pl": "Oblicz wynik i zbuduj most."
   },
+  "languages": ["en", "pl"],
   "ages": [7, 10],
   "skills": ["math.multiplication"],
+  "labels": [],
   "authors": ["octocat"],
   "license": "MIT",
   "credits": [
@@ -236,7 +240,7 @@ games/<id>/
 ```
 
 - `sdk` is the main SDK version the game was written for.
-- `title` and `description` use the same language codes, which are the interface languages the game supports.
+- `languages` lists what a child must understand to play. `title` and `description` have a text for each of them, and may have more.
 - `credits` covers every file in `assets/` and `vendor/`, by file or folder. The author's own work uses `"source": "own"`. AI-generated media names the tool as its source.
 
 ### Engines
@@ -285,7 +289,7 @@ A vocabulary skill also names the language being learned:
 function connect(): Promise<Portal>;
 
 interface Portal {
-  language: string;                    // one of the languages in game.json
+  language: string;                    // one of the languages in game.json, or the child's if that list is empty
   saved: unknown;                      // last saved state, or null
   save(data: unknown): Promise<void>;  // JSON, at most 1 MB
   items(skill: string): Promise<Record<string, ItemStatus>>;  // items answered before
@@ -322,12 +326,12 @@ interface Answer {
 - **Browser storage:** games must not use it. The sandbox blocks it.
 - **Assets:** `fetch(asset(path))` works, and so do engine loaders that use such addresses. Only external addresses are blocked.
 - **Adapting:** `items()` lets a game practise what is difficult or due without keeping its own history. The portal reports facts; the game decides what to ask.
-- **Language:** if the game does not support the portal's language, `language` is English, or else the first language in `game.json`.
+- **Language:** chosen by the rules in section 4 of the contract, starting with the child's own language.
 - **Pause:** it is a signal. The game stops its sound and motion, has no pause or exit button of its own, and keeps the top-right 64x64 px clear.
 - **Exit and hidden tab:** both send pause first. A `save()` called directly in that callback is kept. Exit closes an open round as incomplete.
 - **Reconnecting:** if the game page reloads, `connect()` works again and any open round is closed.
 - **Development:** a game always runs in the portal's player. `npm run dev` opens it there, repacks it on every reload, lists its answers, and turns invalid calls into errors.
-- **Versions:** version 1 only gains optional features. Today the packer includes the SDK in each game, so the messages between game and portal must stay compatible. **Planned:** Berek adds the SDK when a game starts, and the stable contract becomes the interface above.
+- **Versions:** version 1 only gains optional features. Berek adds the SDK when a game starts, so the stable contract is the interface above and not the messages behind it. A game copy that a device saved before 2026-12-23 still brings its own SDK.
 
 ### What a game must report
 
@@ -337,10 +341,11 @@ A game reports facts and the portal calculates progress. "Known" then means the 
 |---|---|
 | Difficult, learning, known, review due | `item`, `correct`, `choices`, `counts`, and the time the portal adds |
 | Common wrong answers | `given` |
-| Rounds and play time | `startRound()` and `endRound()`, minus pauses. **Planned:** Berek measures play time itself, with or without rounds |
+| Rounds | `startRound()` and `endRound()` |
+| Playing time | Nothing: Berek measures it, also for a game without the SDK |
 
 - A game that lists skills must report every answer for them. The SDK rejects items that are not in the skill's list.
-- A game with no right or wrong answers, such as drawing, uses `"skills": []`. It still reports rounds, and parents see only rounds and play time.
+- A game with no right or wrong answers, such as drawing, uses `"skills": []`. It may report rounds, and parents see only rounds and playing time.
 - Levels, coins and scores belong in `save()`. They are not shown to parents, because they cannot be compared between games.
 - A game never reports a progress value of its own.
 
@@ -376,9 +381,9 @@ interface Backup {
 }
 
 interface DataRecord {
-  id: string;        // UUID; for a save: "<profile>:<game>"
+  id: string;        // UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>"
   profile: string;   // UUID; for a profile record: its own id
-  kind: "profile" | "round" | "save";
+  kind: string;      // "profile", "round", "save" or "play"; an unknown kind is kept as it is
   updated: string;   // UTC time
   data: unknown;
 }
@@ -386,12 +391,16 @@ interface DataRecord {
 
 | Kind | Data |
 |---|---|
-| Profile | nickname, picture |
+| Profile | nickname, picture, optional language |
 | Round | game, game version, start time with UTC offset, play time, completed, ignored, answers |
 | Answer, inside a round | time, skill, item, correct, choices, given, task, counts |
 | Save | game, game version, state |
+| Play | day, seconds for each game. One record for each child, device and day, written only by that device |
 
-- The game version is a hash of the game's folder, so an SDK update does not change it and results from a faulty version can be excluded.
+- The game version is a hash of the packed file, so an SDK update does not change it and results from a faulty version can be excluded.
+- Playing time is the sum of all play records of a child. Because each device writes only its own record, devices cannot overwrite each other's time. For days before Berek measured it, the length of the rounds is used.
+- Devices and the server keep records of an unknown kind, so that a newer version can add one.
+- Game ids may contain one `_`, see the contract.
 - **Import:** records are matched by id and the latest update wins. If two saves differ, the parent chooses which to keep. A backup in a newer format is refused with a clear message.
 - **Delete:** really removes the records, so a backup can restore them. Deleting a profile also deletes its rounds and saves.
 
@@ -399,13 +408,7 @@ interface DataRecord {
 
 | Kind | Data | Written by |
 |---|---|---|
-| Play | day, seconds for each game. One record for each child, device and day | The device it belongs to |
 | Limit | minutes per day, extra minutes and their day | Only a parent session |
-
-- A profile also gets an optional language.
-- The time played today is the sum of all play records of that child. Because each device writes only its own record, devices cannot overwrite each other's time.
-- Before new kinds are added, a device and the server must keep a record of an unknown kind instead of refusing or dropping it. Today the server refuses the whole request, and a device drops the record for good.
-- Game ids may contain one `_`, see the contract. Saves, sync and offline copies must accept it before the first other catalogue.
 
 ### Item state
 
@@ -544,8 +547,8 @@ Each step is useful by itself, so we can stop after any of them.
 
 | # | Result | Done when |
 |---|---|---|
-| 8 | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
-| 9 | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
+| 8, done | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
+| 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
 | 10 | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
 | 11 | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
 | 12 | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |

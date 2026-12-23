@@ -9,6 +9,9 @@ export type Outcome = 'done' | 'offline' | 'signed-out' | 'full'
 const BATCH = 3_000_000 // bytes; the server accepts twice as much
 const BATCH_RECORDS = 500
 
+// The number of the last change this device has seen is kept as "seen". Until 2026-12 it was called "since", and
+// records of unknown kinds were dropped. The new name makes every device ask for everything once more.
+
 let server = ''
 export const useServer = (address: string) => (server = address)
 export const hasServer = () => Boolean(server)
@@ -37,13 +40,13 @@ export async function signIn(name: string, code: string): Promise<boolean> {
   if (typeof data.token !== 'string') throw new Error(`login failed: ${status}`)
   device.set('token', data.token)
   device.set('account', name)
-  device.set('since', '0')
+  device.set('seen', '0')
   await markAllUnsent(name)
   return true
 }
 
 function forget() {
-  for (const name of ['token', 'account', 'since'] as const) device.remove(name)
+  for (const name of ['token', 'account', 'seen'] as const) device.remove(name)
 }
 
 /** Ends the session. The data stays on the device and in the account. */
@@ -81,7 +84,7 @@ async function exchange(): Promise<Outcome> {
     }
     // Deletions go last, because joining two players first moves the rounds and then deletes one player.
     const deleted = rest ? [] : unsent.filter(({ deletedFrom }) => deletedFrom).map(({ id }) => id)
-    const { status, data } = await request('POST', 'sync', { since: Number(device.get('since') ?? 0), records, deleted })
+    const { status, data } = await request('POST', 'sync', { since: Number(device.get('seen') ?? 0), records, deleted })
     if (device.get('token') !== token) return 'signed-out' // signed out while waiting for the answer
     if (status === 401) {
       forget()
@@ -93,7 +96,7 @@ async function exchange(): Promise<Outcome> {
       records: data.records.filter(isRecord),
       deleted: data.deleted.filter(id => typeof id === 'string'),
     })
-    device.set('since', String(data.seq))
+    device.set('seen', String(data.seq))
     if (!rest && !data.more) return 'done'
   }
   return 'signed-out'

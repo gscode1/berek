@@ -1,5 +1,5 @@
 // Game files: from the network, or from the copies saved for offline play.
-import type { Catalogue, CatalogueGame, PackedGame } from './types.ts'
+import type { Catalogue, CatalogueGame, PackedGame, Skill } from './types.ts'
 
 const games = () => caches.open('games')
 const data = () => caches.open('data')
@@ -22,7 +22,7 @@ export async function loadCatalogue(): Promise<Catalogue> {
 }
 
 /** Packed files are named games/<id>.<hash>.json, and an id has no dot. */
-const idOf = (url: string) => url.match(/\/games\/([a-z0-9-]+)\.[^/]*$/)?.[1]
+const idOf = (url: string) => url.match(/\/games\/([a-z0-9_-]+)\.[^/]*$/)?.[1]
 const savedFiles = async (id: string) => (await (await games()).keys()).filter(request => idOf(request.url) === id)
 
 export async function savedGames(): Promise<Set<string>> {
@@ -31,8 +31,9 @@ export async function savedGames(): Promise<Set<string>> {
 
 export async function saveOffline(game: CatalogueGame, signal?: AbortSignal): Promise<void> {
   const cache = await games()
-  await cache.addAll([game.file, game.cover].map(file => new Request(file, { signal })))
-  const current = [game.file, game.cover].map(file => new URL(file, location.href).href)
+  const files = [game.file, ...(game.cover ? [game.cover] : [])]
+  await cache.addAll(files.map(file => new Request(file, { signal })))
+  const current = files.map(file => new URL(file, location.href).href)
   for (const request of await savedFiles(game.id)) if (!current.includes(request.url)) await cache.delete(request)
 }
 
@@ -40,24 +41,35 @@ export async function removeOffline(id: string): Promise<void> {
   for (const request of await savedFiles(id)) await (await games()).delete(request)
 }
 
-/** A saved game describes itself, so it starts without a connection. */
-export async function loadGame(id: string): Promise<PackedGame> {
+export interface LoadedGame {
+  game: CatalogueGame
+  packed: PackedGame
+  /** Of the file that is played, which can be older than the catalogue. */
+  version: string
+  skills: Record<string, Skill>
+}
+
+/** Everything about a game except its page comes from the catalogue, which is kept for offline use. */
+export async function loadGame(id: string): Promise<LoadedGame> {
+  const catalogue = await loadCatalogue()
+  const game = catalogue.games.find(other => other.id === id)
+  if (!game) throw new Error(`there is no game "${id}"`)
+  const loaded = async (response: Response, address: string): Promise<LoadedGame> => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const packed: PackedGame = await response.json()
+    if (packed.format > 1) throw new Error('this game needs a newer version of Berek')
+    return { game, packed, version: address.split('.').at(-2)!, skills: Object.fromEntries(game.skills.map(skill => [skill, catalogue.skills[skill]!])) }
+  }
+
   const cache = await games()
   const saved = (await savedFiles(id)).find(request => request.url.endsWith('.json'))
+  if (!saved) return loaded(await fetch(game.file), game.file)
   try {
-    const game = (await loadCatalogue()).games.find(other => other.id === id)
-    if (!game) throw new Error(`there is no game "${id}"`)
-    if (saved) {
-      // Moves a saved game to the newest version before it starts, never during play. On a slow
-      // connection the child plays the old version instead of waiting.
-      if (!(await cache.match(game.file))) await saveOffline(game, AbortSignal.timeout(15_000))
-      return await (await cache.match(game.file))!.json()
-    }
-    const response = await fetch(game.file)
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    return await response.json()
-  } catch (error) {
-    if (!saved) throw error
-    return (await cache.match(saved))!.json()
+    // Moves a saved game to the newest version before it starts, never during play. On a slow
+    // connection the child plays the old version instead of waiting.
+    if (!(await cache.match(game.file))) await saveOffline(game, AbortSignal.timeout(15_000))
+    return await loaded((await cache.match(game.file))!, game.file)
+  } catch {
+    return loaded((await cache.match(saved))!, saved.url)
   }
 }

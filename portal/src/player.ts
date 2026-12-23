@@ -1,8 +1,11 @@
+import sdk from 'virtual:sdk'
 import { loadGame } from './packages.ts'
+import { gamePage } from './page.ts'
 import { currentProfile } from './profiles.ts'
 import { createSession } from './session.ts'
-import { putPlayed, recordsOf } from './store.ts'
-import { currentLanguage, language, localized, t } from './text.ts'
+import { addPlayTime, putPlayed, recordsOf } from './store.ts'
+import { language, localized, t, wanted } from './text.ts'
+import { choose } from './language.ts'
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const message = find('message')
@@ -19,27 +22,36 @@ exit.textContent = t.exit
 
 async function start() {
   const id = new URLSearchParams(location.search).get('game') ?? ''
-  const [{ html, info }, profile] = await Promise.all([loadGame(id), currentProfile()])
-  document.title = localized(info.title)
+  const [{ game, packed, version, skills }, profile] = await Promise.all([loadGame(id), currentProfile()])
+  const items = Object.fromEntries(Object.entries(skills).map(([skill, data]) => [skill, Object.keys(data.items)]))
+  document.title = localized(game.title)
 
   const frame = document.createElement('iframe')
   frame.sandbox.add('allow-scripts') // without allow-same-origin: the game must not reach the portal's data
   frame.allow = 'autoplay'
-  frame.title = localized(info.title)
+  frame.title = localized(game.title)
 
   const session = createSession({
-    info,
+    info: { id, version, skills: items, replaced: Object.fromEntries(Object.entries(skills).map(([skill, data]) => [skill, data.replaced ?? {}])) },
     profile: profile.id,
-    language: info.languages.includes(language) ? language : info.languages.includes('en') ? 'en' : currentLanguage(info.languages),
+    language: choose(wanted, game.languages) ?? wanted[0]!,
     send: data => frame.contentWindow?.postMessage(data, '*'),
     put: putPlayed,
+    addTime: seconds => addPlayTime(profile.id, id, seconds),
     load: () => recordsOf(profile.id),
-    onConnect: () => (message.hidden = true),
+    onConnect: show,
     onFailure: () => {
       message.textContent = t.storeFailed
       message.hidden = false
     },
   })
+
+  // A game without the SDK never connects, so a loaded page is enough.
+  function show() {
+    message.hidden = true
+    session.begin()
+  }
+  frame.addEventListener('load', show, { once: true })
 
   addEventListener('message', event => {
     // The sandbox has no origin of its own, so the window itself is the identity check.
@@ -66,7 +78,7 @@ async function start() {
 
   // Asks iOS to play sound even when the device is muted.
   if (navigator.audioSession) navigator.audioSession.type = 'playback'
-  frame.srcdoc = html
+  frame.srcdoc = gamePage(packed, items, sdk, import.meta.env.DEV)
   document.body.prepend(frame)
   pause.hidden = false
   frame.focus()

@@ -104,7 +104,7 @@ try {
   await syncNow(phone)
   for (const page of [tablet, phone]) {
     assert.equal(await page.getByRole('button', { name: 'Join with another player' }).count(), 0)
-    assert.match((await page.locator('.time').textContent())!, /Rounds|rounds/)
+    assert.equal(await page.locator('.played tbody tr').count(), 1)
     assert.equal(await page.locator('.round').count(), 2)
   }
   const [state] = await phone.evaluate(() => new Promise<any[]>(resolve => {

@@ -1,8 +1,8 @@
 # Making a game
 
-A game is a folder with a web page. It runs in a sandbox, reports what the child answered, and leaves
-everything else (progress, profiles, pause, offline) to the portal. The design is in [prd.md](prd.md):
-section 6 is the contract, section 8 the rules for content.
+A game is one HTML file, or a folder with a web page. It runs in a sandbox and leaves playing time, profiles, pause and
+offline play to the portal. If it teaches something, it also reports what the child answered.
+[contract.md](contract.md) defines the format, [prd.md](prd.md) section 6 the SDK and section 8 the rules for content.
 
 ## Start
 
@@ -18,17 +18,45 @@ nothing to compile. Another port: `npm run dev -- --port 5190`.
 
 A private game lives outside this repository, see [self-hosting.md](self-hosting.md) and the commands at the end.
 
-## The smallest game
+## One HTML file
 
-`games/my-game/game.json`, with every field described in PRD section 5:
+The quickest private game is a single file, for example `games/local-dots.html` next to your `site.json`. It must contain
+everything it needs, and its `<title>` is the name of the game:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<title>Dots</title>
+<button>0</button>
+<script>
+  document.querySelector('button').onclick = event => event.target.textContent++
+</script>
+</html>
+```
+
+It works without the SDK. To save progress or stop sound during a pause, use the global `Berek`:
+
+```js
+const berek = await Berek.connect() // in a <script type="module">
+let points = berek.saved?.points ?? 0
+berek.onPause(() => berek.save({ points }))
+```
+
+A game that reports answers for a skill, or has pictures and sounds as files, needs a folder.
+
+## A learning game
+
+`games/my-game/game.json`. The fields are in section 1 of the [contract](contract.md); a private game needs only `title`:
 
 ```json
 {
   "sdk": 1,
   "title": { "en": "My game" },
   "description": { "en": "Say whether the answer is right." },
+  "languages": ["en"],
   "ages": [7, 10],
   "skills": ["math.multiplication"],
+  "labels": [],
   "authors": ["your-name"],
   "license": "MIT",
   "credits": []
@@ -102,18 +130,20 @@ A real game also shows the right answer after a mistake. `games/times-table-brid
 
 ## Things to know
 
-- **Connecting:** `await connect()` comes first. The portal shows the game once it has connected.
+- **Connecting:** `await connect()` comes first. It is needed only for the SDK: the game is shown when its page has loaded.
 - **Items:** use the ids from `skills/<skill>.json`. `items()` returns only those the child has answered
   before, each as `{ state, due, missed }`. `given` is another item's id, or what the child entered.
 - **Mistakes in calls:** in `npm run dev` a wrong call shows a red message and throws. On the built site it
   is ignored, so play a whole round in the preview and read the list of answers.
+- **Languages:** `berek.language` is one of `languages` in `game.json`. Codes look like `en`, `pl` or `pt-BR`.
+- **Playing time:** Berek measures it, so a game does nothing for it.
 - **Pause:** stop sound and movement in `onPause`, go on in `onResume`. Keep the top right 64×64 px free.
 - **Sound:** use `tone`, `sfx` or `audio()` from the kit, always after a tap. `audio()` returns the shared
   `AudioContext`; ask for it again before every sound, because it can be replaced after a locked screen.
 - **Files:** HTML and CSS use normal relative paths. JavaScript calls `berek.asset('assets/a.png')`. A file
   that HTML or CSS already uses is available to JavaScript only if the code contains its full path.
 - **Allowed places:** `index.html`, `game.json`, `cover.webp`, `README.md`, code in `src/`, media in `assets/`,
-  libraries in `vendor/`. Everything in `assets/` and `vendor/` needs an entry in `credits`.
+  libraries in `vendor/`. In this repository, everything in `assets/` and `vendor/` needs an entry in `credits`.
 - **Libraries:** imports from npm do not work. Copy a library into `vendor/` with its licence text and import it
   by its relative path.
 - **Not allowed:** external addresses (even in comments), browser storage, network calls, dialogs, `eval`.
@@ -150,7 +180,8 @@ npm run build
 npm run browser -- my-game             # opens it in two browsers at four sizes
 ```
 
-For a private game, name your site and an output folder:
+For a private game, name your site and an output folder. A private folder game can do without a cover, and a single
+file cannot have one; the portal then shows the first letter of the title:
 
 ```sh
 npm run cover -- local-my-game --site ../my-berek/site.json --tap "#go"

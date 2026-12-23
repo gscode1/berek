@@ -1,7 +1,8 @@
 # Berek contract
 
-Status, 2026-12-23: **draft for review, not built yet.** It says what games, catalogues and Berek can rely on from
-each other. What works today is in [authoring.md](authoring.md); [prd.md](prd.md) section 12 has the order of work.
+Status, 2026-12-23: sections 1, 2, 4 and 5 work, except where they speak of adding, installing or refusing a game in the
+browser. The catalogue in section 3 is **not built yet**. It says what games, catalogues and Berek can rely on from each
+other. [authoring.md](authoring.md) shows how to make a game; [prd.md](prd.md) section 12 has the order of work.
 
 There are three parts: the **game** (section 1), the **SDK** (section 2) and the **catalogue** (section 3).
 Sections 4 to 6 are rules that all three share.
@@ -15,7 +16,8 @@ installed on its own Berek.
 
 Either of these is a complete game:
 
-- **One HTML file** that contains everything it needs. Berek asks for a title when the file is added.
+- **One HTML file** that contains everything it needs. Its `<title>` is the name of the game, in the language of
+  `<html lang>`.
 - **A folder** with `game.json`, `index.html` and, if needed, `src/`, `assets/`, `vendor/` and `cover.webp`.
 
 Every game runs in the sandbox: no network, no browser storage, no dialogs, at most 5 MB packed.
@@ -53,6 +55,7 @@ Only `title` is always required.
 | `sdk` | Main SDK version | 1 | Optional |
 | `authors`, `license`, `credits` | Who made it, and the source of each media file and library | Empty | Required |
 
+- **Shown to parents:** labels and "not rated" appear when parents can choose games in the browser (step 11).
 - **Labels:** `fighting`, `scary`, `gambling`, `bad-language`, `flashing`. Berek shows a label it does not know as written.
 - **Needs:** no values exist yet. Live multiplayer will be the first.
 - **Unknown fields:** Berek ignores them. The validator reports them, because they are usually typing mistakes.

@@ -1,5 +1,5 @@
 // Opens every game of the built site in Chromium and WebKit, at phone and tablet sizes.
-// Fails on errors, blocked requests, or a game that never connects.
+// Fails on errors, blocked requests, or a game that never starts.
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -35,15 +35,17 @@ async function open(browser: Browser, game: string, size: keyof typeof SIZES): P
     if (!/^(data|blob|about):/.test(request.url()) && !request.url().startsWith(site.url)) problems.push(`asked for ${request.url()}`)
   })
   try {
+    await page.addInitScript(() => addEventListener('message', ({ data }) => data?.type === 'connect' && (document.documentElement.dataset.connected = '')))
     await page.goto(`${site.url}player.html?game=${game}`)
-    // The player hides its message once the game has called connect().
     await page.locator('#message').waitFor({ state: 'hidden', timeout: 10_000 })
+    // Only a game that reports answers has to use the SDK.
+    if (catalogue.games.find(({ id }) => id === game)!.skills.length) await page.locator('html[data-connected]').waitFor({ state: 'attached', timeout: 10_000 })
     await page.waitForTimeout(800)
     const wider = await page.frames().at(-1)!.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     if (wider > 1) problems.push(`the page is ${wider} px wider than the screen`)
     if (values.shots) await page.screenshot({ path: path.join(values.shots, `${game}-${size}-${browser.browserType().name()}.png`) })
   } catch {
-    problems.push('the game did not call connect()')
+    problems.push('the game did not start, or lists skills and did not call connect()')
   }
   await page.close()
   return problems

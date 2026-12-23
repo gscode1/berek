@@ -5,7 +5,7 @@ import type { Answer, GameMessage, ItemStatus, PortalMessage, SkillItems } from 
 export type { Answer, ItemStatus }
 
 export interface Portal {
-  /** One of the languages in game.json. */
+  /** One of the languages in game.json, or the child's language if that list is empty. */
   language: string
   /** Last saved state, or null. */
   saved: unknown
@@ -22,11 +22,10 @@ export interface Portal {
   onResume(callback: () => void): void
 }
 
-/** Written into the page by the packer. */
+/** Written into the page by the player. */
 interface Packed {
   files: Record<string, { type: string; data: string }>
   skills: SkillItems
-  languages: string[]
   /** True in the local preview, where mistakes throw instead of being ignored. */
   dev: boolean
 }

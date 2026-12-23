@@ -1,11 +1,11 @@
 ---
 name: create-game
-description: Create or change a learning game for Berek, the portal of educational games in this repository. Use when asked for a new game, a new skill to practise, or changes to a folder in games/.
+description: Create or change a game for Berek, the portal of educational games in this repository. Use when asked for a new game, a new skill to practise, or changes to a folder in games/.
 ---
 
 # Create a Berek game
 
-Read `docs/authoring.md` completely, then PRD sections 5, 6 and 8 in `docs/prd.md`. Read the source of
+Read `docs/authoring.md` completely, then sections 1 and 4 of `docs/contract.md` and sections 5, 6 and 8 of `docs/prd.md`. Read the source of
 `games/times-table-bridge` in this repository as an example. Do not change `portal/`, `sdk/` or `kit/` for a game.
 
 ## 1. Agree on the idea
@@ -18,7 +18,8 @@ Settle these before writing code, and ask only about what the request leaves ope
 - **What gets better** when the child answers well, and what a mistake costs: seconds, never earlier rewards.
 
 Private games and skills have ids that start with `local-` and live outside this repository. The commands for them
-are at the end of `docs/authoring.md`.
+are at the end of `docs/authoring.md`. A private game that teaches no skill can be one HTML file, `local-<name>.html`;
+the steps about skills, answers and covers then do not apply.
 
 ## 2. Build
 

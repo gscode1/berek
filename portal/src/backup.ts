@@ -1,7 +1,7 @@
 // Backup files, and the rules for joining their records with the ones on this device.
 import { isObject } from '../../sdk/protocol.ts'
 import { isRecord } from './records.ts'
-import type { DataRecord, SaveRecord } from './records.ts'
+import type { DataRecord, PlayRecord, SaveRecord } from './records.ts'
 
 export interface Backup {
   format: 1
@@ -53,16 +53,26 @@ export function renewIds(backup: DataRecord[], device: DataRecord[]): DataRecord
   return backup.map(record => {
     const profile = ids.get(record.profile)
     if (!profile) return record
-    if (record.kind === 'profile') return { ...record, id: profile, profile }
-    return { ...record, profile, id: record.kind === 'save' ? `${profile}:${record.data.game}` : crypto.randomUUID() } as DataRecord
+    // Some ids start with the player, the others are free.
+    const [, name] = record.id.split(':')
+    return { ...record, profile, id: record.id === record.profile ? profile : name ? `${profile}:${name}` : crypto.randomUUID() } as DataRecord
   })
 }
 
-/** Moves the rounds and saved games of one player to another. The caller then deletes the first one. */
+/** Moves the rounds, playing time and saved games of one player to another. The caller then deletes the first one. */
 export function joinProfiles(records: DataRecord[], from: string, to: string): Merge {
   // Later than the stored version even if the clock of this device is slow, or the server would keep the old one.
   const later = (time: string) => new Date(Math.max(Date.now(), Date.parse(time) + 1)).toISOString()
-  const moved = records.filter(record => record.profile === from && record.kind !== 'profile').map(record =>
-    ({ ...record, profile: to, updated: later(record.updated), ...(record.kind === 'save' && { id: `${to}:${record.data.game}` }) }) as DataRecord)
+  const here = new Map(records.filter(record => record.profile === to).map(record => [record.id, record]))
+  const moved = records.filter(record => record.profile === from && record.kind !== 'profile').map(record => {
+    const id = record.id.replace(`${from}:`, `${to}:`)
+    const result = { ...record, id, profile: to, updated: later(record.updated) } as DataRecord
+    const same = here.get(id)
+    if (result.kind !== 'play' || same?.kind !== 'play') return result
+    // Both players were used on one device on the same day.
+    const games = { ...same.data.games }
+    for (const [game, seconds] of Object.entries(result.data.games)) games[game] = (games[game] ?? 0) + seconds
+    return { ...result, updated: later(same.updated > record.updated ? same.updated : record.updated), data: { ...result.data, games } } satisfies PlayRecord
+  })
   return mergeBackup(records.filter(record => record.kind === 'save' && record.profile === to), moved)
 }

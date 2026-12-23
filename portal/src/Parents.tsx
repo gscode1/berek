@@ -7,7 +7,8 @@ import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { skillProgress } from './progress.ts'
 import type { ItemProgress } from './progress.ts'
-import type { ProfileRecord, RoundRecord, SaveRecord } from './records.ts'
+import { playTime } from './playtime.ts'
+import type { DataRecord, ProfileRecord, RoundRecord, SaveRecord } from './records.ts'
 import { allRecords, deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
 import { hasServer, isSignedIn, signOut } from './sync.ts'
 import { language, languageName, localized, t } from './text.ts'
@@ -56,10 +57,10 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
   const profile = profiles.find(({ id }) => id === chosen) ?? profiles[0]
   const rounds = records.filter(record => record.kind === 'round' && record.profile === profile?.id) as RoundRecord[]
   const name = profile?.data.nickname || t.player
+  const languages = [...new Set([...catalogue.languages, ...catalogue.games.flatMap(game => game.languages)])]
   const saveTitle = (save: SaveRecord) => {
     const owner = profiles.find(({ id }) => id === save.profile)?.data
-    const game = catalogue.games.find(({ id }) => id === save.data.game)
-    return `${owner?.picture ?? ''} ${owner?.nickname ?? ''} · ${game ? localized(game.title) : save.data.game}`
+    return `${owner?.picture ?? ''} ${owner?.nickname ?? ''} · ${titleOf(catalogue, save.data.game)}`
   }
 
   return (
@@ -72,7 +73,9 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
           ))}
         </div>
       )}
-      {rounds.length ? <Results catalogue={catalogue} rounds={rounds} reload={reload} /> : <p class="card">{t.nothingYet}</p>}
+      {rounds.length ? <Results catalogue={catalogue} rounds={rounds} /> : <p class="card">{t.nothingYet}</p>}
+      <PlayTime catalogue={catalogue} records={records.filter(record => record.profile === profile?.id)} />
+      {rounds.length > 0 && <Rounds catalogue={catalogue} rounds={rounds} reload={reload} />}
       {profile && (
         <>
           <h2>{profile.data.picture} {name}</h2>
@@ -88,11 +91,12 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
       <h2>{t.language}</h2>
       <div class="row">
         {catalogue.languages.map(code => (
-          <button key={code} aria-pressed={code === language} onClick={() => { device.set('language', code); location.reload() }}>{languageName(code)}</button>
+          <button key={code} aria-pressed={code === (device.get('language') ?? language)} onClick={() => { device.set('language', code); location.reload() }}>{languageName(code)}</button>
         ))}
       </div>
+      {device.get('child-language') && <p>{t.languageHint}</p>}
       <Licenses catalogue={catalogue} />
-      {editing && <PlayerEditor profile={profile} onClose={() => setEditing(false)} onSaved={async () => { await reload(); setEditing(false) }} />}
+      {editing && <PlayerEditor profile={profile} languages={languages} onClose={() => setEditing(false)} onSaved={async () => { await reload(); setEditing(false) }} />}
       {joining && <Join profile={profile!} profiles={profiles} saveTitle={saveTitle} onClose={() => setJoining(false)} reload={reload} />}
       {deleting && (
         <Confirm text={isSignedIn() ? t.deletePlayerEverywhere(name) : t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
@@ -104,7 +108,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
   )
 }
 
-function Results({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: RoundRecord[]; reload(): Promise<void> }) {
+function Results({ catalogue, rounds }: { catalogue: Catalogue; rounds: RoundRecord[] }) {
   const played = rounds.map(record => record.data)
   const skills = Object.entries(catalogue.skills)
     .map(([id, skill]) => ({ id, skill, progress: skillProgress(id, skill.replaced, played) }))
@@ -121,8 +125,6 @@ function Results({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: 
       </ol>
       {skills.map(({ id, skill, progress }) => <SkillCard key={id} skill={skill} progress={progress} />)}
       <details class="card"><summary>{t.howItWorks}</summary><p>{t.howItWorksText}</p></details>
-      <PlayTime rounds={rounds} />
-      <Rounds catalogue={catalogue} rounds={rounds} reload={reload} />
     </>
   )
 }
@@ -179,16 +181,35 @@ function SkillCard({ skill, progress }: { skill: Skill; progress: ItemProgress[]
   )
 }
 
-function PlayTime({ rounds }: { rounds: RoundRecord[] }) {
-  const since = (days: number) => rounds.filter(({ data }) => !data.ignored && Date.parse(data.start) > Date.now() - days * 86_400_000)
-  const minutes = (list: RoundRecord[]) => Math.round(list.reduce((sum, { data }) => sum + data.seconds, 0) / 60)
+const titleOf = (catalogue: Catalogue, id: string) => {
+  const game = catalogue.games.find(other => other.id === id)
+  return game ? localized(game.title) : id
+}
+
+function PlayTime({ catalogue, records }: { catalogue: Catalogue; records: DataRecord[] }) {
+  const games = playTime(records)
+  if (!games.length) return null
+  const minutes = (seconds: number) => `${Math.round(seconds / 60)} ${t.minutes}`
+  const total = (span: 'today' | 'week' | 'month') => minutes(games.reduce((sum, game) => sum + game[span], 0))
+  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' })
   return (
     <>
       <h2>{t.playTime}</h2>
-      <div class="time card">
-        {([[7, t.last7], [30, t.last30]] as const).map(([days, title]) => (
-          <div key={days}>{title}<strong>{minutes(since(days))} {t.minutes}</strong>{t.rounds}: {since(days).length}</div>
-        ))}
+      <div class="card">
+        <div class="time">
+          <div>{t.today}<strong>{total('today')}</strong></div>
+          <div>{t.last7}<strong>{total('week')}</strong></div>
+          <div>{t.last30}<strong>{total('month')}</strong></div>
+        </div>
+        <table class="played">
+          <thead><tr><th>{t.game}</th><th>{t.today}</th><th>{t.last7}</th><th>{t.lastPlayed}</th></tr></thead>
+          <tbody>
+            {games.map(({ game, today, week, lastDay }) => (
+              <tr key={game}><th scope="row">{titleOf(catalogue, game)}</th><td>{minutes(today)}</td><td>{minutes(week)}</td><td>{date.format(lastDay * 86_400_000)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p>{t.playTimeText}</p>
       </div>
     </>
   )
@@ -197,10 +218,6 @@ function PlayTime({ rounds }: { rounds: RoundRecord[] }) {
 function Rounds({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: RoundRecord[]; reload(): Promise<void> }) {
   const [shown, setShown] = useState(8)
   const time = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
-  const title = (id: string) => {
-    const game = catalogue.games.find(other => other.id === id)
-    return game ? localized(game.title) : id
-  }
   const newest = rounds.toSorted((a, b) => Date.parse(b.data.start) - Date.parse(a.data.start))
   return (
     <>
@@ -212,7 +229,7 @@ function Rounds({ catalogue, rounds, reload }: { catalogue: Catalogue; rounds: R
           return (
             <div key={record.id} class={data.ignored ? 'round ignored' : 'round'}>
               <span>
-                {time.format(new Date(data.start))}, {title(data.game)}
+                {time.format(new Date(data.start))}, {titleOf(catalogue, data.game)}
                 {data.answers.length > 0 && <>, {t.correctOf(data.answers.filter(answer => answer.correct).length, data.answers.length)}</>}
                 {!data.completed && <>, {t.unfinished}</>}
               </span>
@@ -361,10 +378,10 @@ function Licenses({ catalogue }: { catalogue: Catalogue }) {
   return (
     <details class="card" style="margin-top:34px">
       <summary>{t.licenses}</summary>
-      {catalogue.games.map(game => (
+      {catalogue.games.filter(game => game.authors.length || game.credits.length).map(game => (
         <section key={game.id}>
           <h3>{localized(game.title)}</h3>
-          <p>{game.authors.join(', ')}, {game.license}</p>
+          <p>{[...game.authors, game.license].filter(Boolean).join(', ')}</p>
           <ul>
             {game.credits.filter(credit => credit.source !== 'own').map(credit => (
               <li key={credit.path}>{credit.path}: {credit.author}, {credit.license}, {credit.source}</li>

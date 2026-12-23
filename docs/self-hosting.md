@@ -23,6 +23,7 @@ Keep them outside this repository, so that updates need no merging:
 my-berek/
   site.json
   games/local-my-game/
+  games/local-dots.html          one file is a whole game, too
   skills/local-math.my-skill.json
 ```
 

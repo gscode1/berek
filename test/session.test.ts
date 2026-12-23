@@ -4,7 +4,7 @@ import type { DataRecord } from '../portal/src/records.ts'
 import { createSession } from '../portal/src/session.ts'
 
 const profile = '11111111-2222-3333-4444-555555555555'
-const info = { id: 'g', version: 'v', title: { en: 'G' }, languages: ['en'], skills: { 's.a': ['x', 'y'] }, replaced: { 's.a': {} } }
+const info = { id: 'g', version: 'v', skills: { 's.a': ['x', 'y'] }, replaced: { 's.a': {} } }
 const answer = { type: 'answer', answer: { skill: 's.a', item: 'x', correct: true, choices: 0 } }
 
 function start({ replies = true, fails = false } = {}) {
@@ -12,6 +12,7 @@ function start({ replies = true, fails = false } = {}) {
   const sent: any[] = []
   let writes = 0
   let failures = 0
+  const times: number[] = []
   const session = createSession({
     info, profile, language: 'en',
     send(message) {
@@ -23,11 +24,12 @@ function start({ replies = true, fails = false } = {}) {
       if (fails) throw new Error('full')
       stored.set(record.id, structuredClone(record))
     },
+    addTime: async seconds => void times.push(seconds),
     load: async () => [...stored.values()] as DataRecord[],
     onConnect() {},
     onFailure: () => failures++,
   })
-  return { session, sent, stored, writes: () => writes, failures: () => failures, saved: () => stored.get(`${profile}:g`)?.data.state }
+  return { session, sent, stored, times, writes: () => writes, failures: () => failures, saved: () => stored.get(`${profile}:g`)?.data.state }
 }
 const later = (milliseconds = 5) => new Promise(resolve => setTimeout(resolve, milliseconds))
 
@@ -97,4 +99,37 @@ test('a game cannot store rounds without end', async () => {
   }
   await later(20)
   assert.equal(stored.size, 200)
+})
+
+test('playing time is measured without any help from the game, and stops during a pause', async t => {
+  let clock = 0
+  t.mock.method(performance, 'now', () => clock)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { session, times } = start()
+  const pass = (seconds: number) => {
+    clock += seconds * 1000
+    t.mock.timers.tick(seconds * 1000)
+  }
+  pass(10) // still loading
+  session.begin()
+  session.begin()
+  pass(15)
+  pass(4.5)
+  await session.pause()
+  pass(60)
+  session.resume()
+  pass(3.6)
+  await session.exit()
+  pass(60)
+  assert.deepEqual(times, [15, 4, 4])
+})
+
+test('a device that slept does not add hours', async t => {
+  let clock = 0
+  t.mock.method(performance, 'now', () => clock)
+  const { session, times } = start()
+  session.begin()
+  clock = 8 * 3_600_000
+  await session.exit()
+  assert.deepEqual(times, [30])
 })
