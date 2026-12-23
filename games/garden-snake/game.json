@@ -1,0 +1,23 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Garden snake",
+    "pl": "Wąż w ogrodzie"
+  },
+  "description": {
+    "en": "Lead the snake to the berries. It grows with every bite.",
+    "pl": "Prowadź węża do jagód. Rośnie z każdym kęsem."
+  },
+  "languages": [],
+  "ages": [
+    6,
+    99
+  ],
+  "skills": [],
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
