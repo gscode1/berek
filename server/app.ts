@@ -22,7 +22,8 @@ const MAX_RECORDS = 1000
 const NEW_ACCOUNT_MAILS_PER_HOUR = 200 // so that a public server cannot be used to flood strangers
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-const ID = /^[0-9a-f-]{36}(:[a-z0-9-]{1,40})?$/
+const ID = /^[0-9a-f-]{36}(:[a-z0-9._-]{1,80})?$/
+const KIND = /^[a-z]{1,20}$/ // of any kind, because only the devices know what the records mean
 const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -30,7 +31,7 @@ const nameOf = (value: unknown) => (typeof value === 'string' ? value.trim().toL
 
 function isRecord(value: unknown): value is StoredRecord {
   return isObject(value) && typeof value.id === 'string' && ID.test(value.id) && typeof value.profile === 'string' && UUID.test(value.profile) &&
-    ['profile', 'round', 'save'].includes(value.kind as string) &&
+    typeof value.kind === 'string' && KIND.test(value.kind) &&
     typeof value.updated === 'string' && UTC.test(value.updated) && !Number.isNaN(Date.parse(value.updated)) && isObject(value.data)
 }
 

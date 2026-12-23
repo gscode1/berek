@@ -110,7 +110,7 @@ test('accounts are separate, and wrong requests are refused', async () => {
   for (const [method, path] of [['POST', '/sync'], ['DELETE', '/account']] as const)
     assert.equal((await call(method, path, {}, 'wrong')).status, 401)
   for (const body of [null, {}, { since: -1, records: [], deleted: [] }, { since: 0, records: [{ ...profile(1), id: '../x' }], deleted: [] }, { since: 0, records: [profile(1), profile(2)], deleted: [] },
-    { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] }])
+    { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [{ ...profile(1), kind: '<b>' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] }])
     assert.equal((await call('POST', '/sync', body, one)).status, 400)
 })
 
@@ -134,4 +134,12 @@ test('strangers cannot make the server read large requests', async () => {
   assert.deepEqual([(await call('POST', '/code', large)).status, (await call('POST', '/login', large)).status], [400, 400])
   assert.equal((await call('POST', '/sync', large)).status, 401)
   assert.equal((await call('POST', '/sync', large, await logIn())).status, 200)
+})
+
+test('the server keeps records of kinds it does not know', async () => {
+  const { logIn, sync } = start()
+  const token = await logIn()
+  const records = [{ ...round(1), kind: 'badge' }, { ...round(2), kind: 'play', id: `${child}:time.abcdef01.2026-01-01` }, { ...round(3), kind: 'save', id: `${child}:smith_maze` }]
+  await sync(token, 0, records)
+  assert.deepEqual((await sync(token)).records, records)
 })
