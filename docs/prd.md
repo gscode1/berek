@@ -5,7 +5,7 @@ Berek is Polish for the playground game of tag. It is an open-source, self-hoste
 Status, 2026-12-23:
 
 - **Built:** versions 1.0 and 1.1. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
-- **Partly built:** version 3, the family server. Steps 9 to 11 of section 12 are done, and step 12 is started: any HTML game, playing time, a language for each child, the parent PIN, connected devices, daily limits, and choosing games in the browser. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
+- **Partly built:** version 3, the family server. Steps 9 to 11 of section 12 are done: any HTML game, playing time, a language for each child, the parent PIN, connected devices, daily limits, and choosing games in the browser. This replaces the accounts of version 2. For step 12, the image and 12 games are published; a test with a parent outside the project is open. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
 
 ## 1. Summary
 
@@ -537,7 +537,7 @@ Each step is useful by itself, so we can stop after any of them.
 | 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
 | 10, done | Parent PIN, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
 | 11, needs the workshop test | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
-| 12, started: 12 games and a tested image are ready, the webxdc experiment is done, publishing the image and the test with a parent are open | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
+| 12, needs a parent's test | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
 
 **Experiment within step 12:** [webxdc](https://webxdc.org) is an open format for small offline web apps, with about 80 games in its public list. We try three of them. If most need no changes by hand, Berek accepts the format; if not, we drop it. Each game still needs a suitable licence and a check for children.
 

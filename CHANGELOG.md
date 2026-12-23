@@ -3,7 +3,7 @@
 Numbers follow [semantic versioning](https://semver.org). A new major version can need changes to private games
 or to `site.json`; the entry then says which.
 
-## Unreleased
+## 0.1.0
 
 - First version: portal, SDK, game kit, packer, validator, 12 games, own content folders.
 - A private game can be a single HTML file, and needs only a title. New fields: `languages`, `labels`, `subject`, `needs`.
