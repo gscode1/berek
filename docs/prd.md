@@ -549,7 +549,7 @@ Each step is useful by itself, so we can stop after any of them.
 | Dog Spinner | Runs like the original | Its handle is off the screen on a phone, 3.9 MB |
 | Crashdown | Does not run: it needs `eval`, which the sandbox forbids | - |
 
-So the format works technically, but none of the three is ready for the official catalogue. Whether Berek builds an importer is open.
+So the format works technically, but none of the three is ready for the official catalogue. Decision: Berek builds no importer for now. A parent can already add any game that is one HTML file.
 
 ### Milestone 0 results
 
