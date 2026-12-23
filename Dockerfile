@@ -1,5 +1,6 @@
 # The portal and the family server in one container. See docs/self-hosting.md.
-FROM node:26-slim AS build
+# The build runs on the builder's own processor: what it makes is the same for all of them.
+FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /berek
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package*.json ./
