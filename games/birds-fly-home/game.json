@@ -1,0 +1,28 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Birds fly home",
+    "pl": "Ptaki lecą do domu"
+  },
+  "description": {
+    "en": "Take away, and send the birds from the wire to their tree.",
+    "pl": "Odejmuj i odsyłaj ptaki z drutu na ich drzewo."
+  },
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "ages": [
+    5,
+    8
+  ],
+  "skills": [
+    "math.subtraction"
+  ],
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
