@@ -1,16 +1,19 @@
 # Berek: PRD
 
-Berek is Polish for the playground game of tag. It is an open portal of educational games for children.
+Berek is Polish for the playground game of tag. It is an open-source, self-hosted game shelf that a family fills with the games it wants.
 
-Status, 2026-12-22: everything in versions 1.0, 1.1 and 2 is implemented and passes the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
+Status, 2026-12-23:
+
+- **Built:** versions 1.0, 1.1 and 2. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
+- **Planned:** version 3, the family server. Everything about it is marked **planned** and does not work yet. [contract.md](contract.md) is the draft of its formats.
 
 ## 1. Summary
 
-A free, open-source website with educational games for children. Parents see what their child knows and what is difficult. Later, anyone can contribute a game by pull request, or host their own copy with their own games.
+The goal: a parent runs Berek for the family and decides what is on it: games from one or more catalogues, and games the family made itself, for example with a coding agent. Learning is the most important use, but any game is welcome. Children play on a tablet, phone or computer, also offline. Parents see playing time, set a daily limit, and see what a child knows and finds difficult.
 
-Progress and statistics stay on the device, and games work offline. A host can add the optional sync server, which gives parents accounts and the same data on every device. Live multiplayer stays possible.
+The strongest idea is the **family game workshop**: describe a game tonight, and your child plays it tonight. Catalogues give a family something to start with.
 
-Our own public copy uses the same build as any self-hosted copy.
+**Planned: one server for one family.** Until now Berek was both a site without a server and a site with accounts. Daily limits on several devices, and adding games without a rebuild, both need a server, so the family server becomes the only setup for families. Someone who hosts for several families runs one copy for each. The build without a server stays for demos and development.
 
 ### Principle: primitives, not features
 
@@ -21,10 +24,10 @@ The portal and backend offer a few small building blocks, and games combine them
 | User | Needs |
 |---|---|
 | Child | Start a game quickly and play alone, on a tablet, phone or computer |
-| Parent | See progress and difficulties; trust that the site is safe |
-| Contributor, often with a coding agent | A clear game format, a local preview, and the same checks as CI |
+| Parent | Choose games, set limits, see playing time and difficulties, and trust that it is safe |
+| Author, often a parent with a coding agent | One HTML file is enough; a clear format, a preview and checks for more |
 | Maintainer | Merge good games with little manual work |
-| Self-hoster | Run a private copy and add own games without a fork |
+| Host, at first a technical parent | One container, setup in the browser, updates without a fork |
 
 ### Success
 
@@ -34,20 +37,21 @@ There is no analytics, so success is judged by a test with 5-10 families and by 
 - A parent finds the three most difficult items within a minute.
 - **Children remember.** Of the items answered correctly at least once, we measure the share answered correctly on the first try after a break of 7 or more days, and of 30 or more days, against the guessing rate. Families share this by exporting a backup. It is an indicator, not proof.
 - Someone outside the project adds a game using only the documentation.
+- **Workshop test:** five parents each make a game with their own agent in one evening. At least three of the children play it again the next day.
 
 ## 2. Scope
 
-| Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Later |
-|---|---|---|---|
-| Two polished games: maths and monkey race | `create-game` skill and documentation | Parent accounts, one-time login code | Live multiplayer |
-| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Classes and teachers |
-| Several child profiles per device | Self-hosting with own games and skills | Account export and deletion | |
-| Saved games, item states and reviews | 1-2 more games made by us | | |
-| Offline play and home-screen install | | | |
-| Parent area, backup export and import | | | |
-| Game format, SDK, small game kit, packer, validator | | | |
+| Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3, planned: family server | Later |
+|---|---|---|---|---|
+| Two polished games: maths and monkey race | `create-game` skill and documentation | Parent accounts, one-time login code | Parent password, connected devices | Live multiplayer |
+| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game, daily limits | Classes and teachers |
+| Several child profiles per device | Self-hosting with own games and skills | Account export and deletion | Adding games in the browser: own files and catalogues | Skills from other catalogues |
+| Saved games, item states and reviews | 1-2 more games made by us | | One-file games, a language for each child | |
+| Offline play and home-screen install | | | Ready-made container image | |
+| Parent area, backup export and import | | | | |
+| Game format, SDK, small game kit, packer, validator | | | | |
 
-Out of scope: ads, payments, chat, public rankings, contact with strangers, plugins, themes, roles, an admin panel, and adding games by URL in the browser.
+Out of scope: ads, payments, chat, public rankings, contact with strangers, plugins, themes, several families on one server, ratings, and controlling the device outside Berek.
 
 **Waiting for a second real use:** pictures and recordings shared between games. For now they stay inside the monkey game. The second vocabulary game decides the design.
 
@@ -83,6 +87,34 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
+### Family server (3, planned)
+
+Where these differ from the requirements above, these replace them once they are built.
+
+**Setup and devices**
+
+- **R19.** One container and one data folder serve one family. The first visit asks for a setup code from the server's log and lets the parent choose a password. A forgotten password is reset from the command line.
+- **R20.** A device is connected once, with the password or a short code from the parent area. After that children play without logging in. A connected device can only play, read the library and sync. Everything a parent decides needs the password: games, limits, deleting players and connecting devices. A parent session is short. This replaces R1's play without any connection, and the adult check of R10.
+- **R21.** Berek needs HTTPS and says so clearly when it is missing, instead of failing in part.
+
+**Playing time**
+
+- **R22.** Berek itself measures playing time, for every game and for each child, while the game is visible and not paused.
+- **R23.** A parent can set minutes per day for each child. Berek adds up all connected devices, warns 5 minutes before the end, lets an open round finish for at most 3 minutes, gives the pause signal and closes the game with a friendly message.
+- **R24.** A parent can give extra time for today, on the child's device with the password or from another device.
+- **R25.** Once any child has a limit, switching to another player needs the password.
+- **R26.** We promise "limits time in Berek", never "limits screen time". The parent area links to instructions for Screen Time and Family Link. The known gaps are in section 11.
+- **R27.** Parents see, for every game: minutes today and this week, and when it was last played. Berek does not collect location, contacts, typed text or anything outside Berek, and does not compare siblings.
+
+**Games**
+
+- **R28.** A parent adds a game in the browser: an own HTML file or packed game, or one from a catalogue. No rebuild and no command line.
+- **R29.** Every game can be tried before it is added. Nothing is recorded.
+- **R30.** A family can follow several catalogues. The official one is there from the start. Games are filtered by age, subject, language and labels.
+- **R31.** Updates are installed only when a parent asks for them. One button updates everything.
+- **R32.** Berek has no upper age: a parent may add games for themselves.
+- **R33.** Each child can have an own language. Game languages and matching follow section 4 of the contract.
+
 ## 4. Architecture
 
 ```text
@@ -100,6 +132,23 @@ portal (static files)
         | version 2, optional
    sync server (one container, SQLite)
 ```
+
+**Planned, version 3:**
+
+```text
+catalogues (static files anywhere)      own HTML file
+            |                               |
+            +------ a parent presses Add ---+
+                            |
+              family server (one container)
+              library, limits, records, password
+                            |
+          connected devices: play, also offline, and sync
+```
+
+- The server keeps installed games in its data folder, next to the database, and lists them together with the games built into the image.
+- It never runs a game or serves one as HTML. The rules for downloads are in section 3 of the contract.
+- Devices keep today's cache and queue of unsent records, so offline play does not change.
 
 - **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. `agent-skills/` holds the `create-game` skill, and `server/` the optional sync server.
 - **Packer:** turns a game folder into one HTML page with its code and assets inside. The page is published inside a JSON file, never as `.html`, because opening it directly would run untrusted code as part of the portal.
@@ -131,6 +180,8 @@ The Node version and SQLite library are chosen when version 2 starts.
 
 Games are untrusted code. Each runs as one file in a strict sandbox:
 
+**Planned:** today the packer writes the policy, SDK, id and skills into each packed game. That is safe only while we pack every game. Before games from elsewhere are accepted, the player adds these itself and ignores what the file says, and the automated checks include a hostile game that did not go through our packer.
+
 - **Loading:** `player.html` reads the packed game from the portal's cache and sets it as the iframe's `srcdoc`. The iframe must not load the game by URL, because a sandboxed frame bypasses the service worker and would fail offline.
 - **Sandbox:** `sandbox="allow-scripts"`, without `allow-same-origin`. The game cannot reach the portal's data, another game's data or browser storage.
 - **Policies:** the game inherits the content security policy of the page that opens it. Only `player.html` allows inline scripts; every other page forbids them. `player.html` stays small and never inserts text from games, profiles or imports as HTML. Policies are set with meta tags, so any static host works.
@@ -139,13 +190,15 @@ Games are untrusted code. Each runs as one file in a strict sandbox:
 
 One domain is enough, which keeps self-hosting simple.
 
-**Accepted risk:** the policy blocks normal requests and navigation, but WebRTC and connection hints can still contact another server and reveal an IP address. A game that hangs can also freeze the page in Safari. After a restart the portal opens the catalogue, not the last game. The validator catches plain cases, and human review covers the rest.
+**Accepted risk:** the policy blocks normal requests and navigation, but WebRTC and connection hints can still contact another server and reveal an IP address. A game that hangs can also freeze the page in Safari. After a restart the portal opens the catalogue, not the last game. The validator catches plain cases, and human review covers the rest. Games from other catalogues have no such review, so parents are told this before adding one.
 
 **Fallback:** one subdomain per game under the portal's domain. It needs wildcard DNS and certificates, so it is built only if milestone 0 fails on a real device. The game format and SDK would stay the same.
 
 **Tested so far:** the blocking rules are part of the automated checks in desktop Chromium and WebKit. The milestone 0 prototype also passed on a real iPhone, and on a real iPad online and offline in a browser tab. Section 12 lists what is still untested.
 
 ## 5. Game package
+
+This is what works today. **Planned:** [contract.md](contract.md) replaces the format, makes most fields optional and also accepts a single HTML file. Existing games stay valid.
 
 ```text
 games/<id>/
@@ -274,7 +327,7 @@ interface Answer {
 - **Exit and hidden tab:** both send pause first. A `save()` called directly in that callback is kept. Exit closes an open round as incomplete.
 - **Reconnecting:** if the game page reloads, `connect()` works again and any open round is closed.
 - **Development:** a game always runs in the portal's player. `npm run dev` opens it there, repacks it on every reload, lists its answers, and turns invalid calls into errors.
-- **Versions:** the stable contract is the set of messages between game and portal. Version 1 only gains optional features. After a breaking change, the packer builds each game with the SDK version named in its `game.json`, and the portal still accepts version 1 messages.
+- **Versions:** version 1 only gains optional features. Today the packer includes the SDK in each game, so the messages between game and portal must stay compatible. **Planned:** Berek adds the SDK when a game starts, and the stable contract becomes the interface above.
 
 ### What a game must report
 
@@ -284,7 +337,7 @@ A game reports facts and the portal calculates progress. "Known" then means the 
 |---|---|
 | Difficult, learning, known, review due | `item`, `correct`, `choices`, `counts`, and the time the portal adds |
 | Common wrong answers | `given` |
-| Rounds and play time | `startRound()` and `endRound()`, minus pauses |
+| Rounds and play time | `startRound()` and `endRound()`, minus pauses. **Planned:** Berek measures play time itself, with or without rounds |
 
 - A game that lists skills must report every answer for them. The SDK rejects items that are not in the skill's list.
 - A game with no right or wrong answers, such as drawing, uses `"skills": []`. It still reports rounds, and parents see only rounds and play time.
@@ -342,6 +395,18 @@ interface DataRecord {
 - **Import:** records are matched by id and the latest update wins. If two saves differ, the parent chooses which to keep. A backup in a newer format is refused with a clear message.
 - **Delete:** really removes the records, so a backup can restore them. Deleting a profile also deletes its rounds and saves.
 
+**Planned for version 3:**
+
+| Kind | Data | Written by |
+|---|---|---|
+| Play | day, seconds for each game. One record for each child, device and day | The device it belongs to |
+| Limit | minutes per day, extra minutes and their day | Only a parent session |
+
+- A profile also gets an optional language.
+- The time played today is the sum of all play records of that child. Because each device writes only its own record, devices cannot overwrite each other's time.
+- Before new kinds are added, a device and the server must keep a record of an unknown kind instead of refusing or dropping it. Today the server refuses the whole request, and a device drops the record for good.
+- Game ids may contain one `_`, see the contract. Saves, sync and offline copies must accept it before the first other catalogue.
+
 ### Item state
 
 Calculated from the answers that count, never stored. The first rule that fits applies:
@@ -367,6 +432,8 @@ The thresholds and intervals are configuration, because they come from testing w
 
 ## 8. Content rules
 
+These rules are for games in the official catalogue. Each family and each other catalogue decides for itself; the sandbox and the pause corner apply to every game.
+
 Required:
 
 - Every game starts with a tap inside the game before any sound or question. On iPhone and iPad, a tap in the portal does not turn on the game's sound.
@@ -378,6 +445,7 @@ Required:
 - No ads, purchases, external links, chat or requests for names or other personal data.
 - No pressure: no penalty for a break, no expiring rewards, no random paid boxes.
 - No characters, names or music from existing brands, and no lookalikes.
+- Nothing for adults only (18+). Ages and labels are honest and checked in review.
 - Speech that is essential to the game is recorded audio, because device voices may not work offline.
 
 Recommended, mostly learned from the prototype:
@@ -404,10 +472,12 @@ Recommended, mostly learned from the prototype:
 - We accept only languages a maintainer can read. Others can be self-hosted.
 - PR code runs in CI without secrets or write access.
 
+**Planned: the official catalogue.** This repository is the official catalogue. After a merge, CI packs the games and publishes `catalogue.json` as static files. It stays small and hand-picked, and we do not promise to review everything. Anyone can publish an own catalogue from an own repository with the same command, without asking us. A form for sending a game without Git, and a template repository, wait until someone needs them.
+
 ## 10. Privacy
 
-- Without an account, children's data stays on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy.
-- Before accounts open to the public, we need a checked privacy policy and a GDPR check; `privacy.md` is a draft. Whoever runs a public copy is responsible for its users' data.
+- Without an account, children's data stays on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy. **Planned:** the only exception is that the family's server, never a child's device, reads the catalogues it follows when a parent opens them. The request contains nothing about the family.
+- Before accounts open to the public, we need a checked privacy policy and a GDPR check; `privacy.md` is a draft. Whoever runs a public copy is responsible for its users' data. **Planned:** with one server for each family there are no public accounts, so the draft policy is no longer needed.
 
 ## 11. Keeping later versions possible
 
@@ -432,13 +502,26 @@ Recommended, mostly learned from the prototype:
 - Email is optional. Without a mail server, the person running the site creates login codes from the command line. New accounts by email are off unless the host allows them.
 - Playing without an account always remains possible.
 
+**Family server (planned).** What changes in the code above:
+
+- **Kept:** records, the queue on each device, `POST /sync`, item states, backups, the sandbox.
+- **Removed:** codes by email, open registration, delivering the API from another address, limits for each account and deleting an account. The database holds one family.
+- **Removed later,** once existing devices are connected: joining players and choosing between two saves.
+- **Moving an existing copy:** export a backup on every device, join double players, update the server, then connect the devices. No record changes its shape.
+
+Known gaps of the daily limit, which the parent area states openly:
+
+- It ends games in Berek. It cannot stop another app, website or browser.
+- Two devices used at the same moment, or without a connection, can each use up what was left when the game was opened.
+- A child who changes the clock of an offline device can win time. Berek does not try to prevent it.
+
 **Live multiplayer.** Three rules in version 1 keep it open:
 
 - The portal owns all networking, so a future `portal.room` and a matching server block can be added without opening the sandbox.
 - Pause is a signal, so one child pausing need not stop the others.
 - Every game version is identifiable, so players can be matched on the same one.
 
-Everything else waits for the first multiplayer game. It will need private room codes and no free text.
+Everything else waits for the first multiplayer game. It will use `needs` from the contract, connect only devices of the same server, and have no free text.
 
 ## 12. Milestones
 
@@ -454,6 +537,20 @@ Everything else waits for the first multiplayer game. It will need private room 
 | 7, needs a real test | Version 2: accounts and sync server | A child starts on a computer and continues on a phone, on the public site and on a self-hosted copy. Two existing profiles of one child can be joined |
 
 The repository is public from the start. Outside games are invited with version 1.1.
+
+### Version 3, planned
+
+Each step is useful by itself, so we can stop after any of them.
+
+| # | Result | Done when |
+|---|---|---|
+| 8 | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
+| 9 | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
+| 10 | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
+| 11 | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
+| 12 | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
+
+**Experiment within step 12:** [webxdc](https://webxdc.org) is an open format for small offline web apps, with about 80 games in its public list. We try three of them. If most need no changes by hand, Berek accepts the format; if not, we drop it. Each game still needs a suitable licence and a check for children.
 
 ### Milestone 0 results
 
@@ -498,11 +595,15 @@ Adding up to 20, for ages 5-7. The child picks one of four close numbers, and tw
 | Something fails only on real Android devices | Automated Chromium checks from milestone 0, a family with an Android device before launch |
 | Children do not enjoy the games | Playtest before building the parent area, and fix or replace the games |
 | Games entertain but do not teach | Measure memory after 7 and 30 days, not play time |
-| One person builds, reviews and supports everything | Families first, issue before PR, version 2 only if families ask for sync |
+| One person builds, reviews and supports everything | Families first, issue before PR, a small official catalogue, own catalogues for everything else |
+| Installing is too hard for most parents, above all HTTPS | Aim at technical parents first; one image, setup in the browser, tested instructions for a few ways to get HTTPS |
+| Too few good games to choose from | Make about 12 before promoting catalogues; try webxdc |
+| A chat product makes and shares games more easily | Berek's reasons are the child's home screen, offline play, limits, saves and progress |
+| Parents trust the daily limit more than they should | State the gaps, link to the device's own controls |
 | The kit grows into a framework | Add a function only when two games need it |
-| Self-hosting creates support work | Static files first, few settings, one database |
+| Self-hosting creates support work | One container, one data folder, few settings |
 | Few outside contributions | Launch with our own games; make the skill and documentation part of the product |
-| A malicious or wrong game is merged | Isolation, automated checks, human merge |
+| A malicious or wrong game is merged, or comes from another catalogue | Isolation, automated checks and human merge; a clear notice for unchecked games |
 | The browser clears a child's progress | Home-screen install, persistent storage, backups, then accounts |
 
 ## 14. Decisions needed
@@ -511,6 +612,15 @@ Adding up to 20, for ages 5-7. The child picks one of four close numbers, and tw
 |---|---|---|
 | 1 | Who merges games | You at first; add trusted maintainers later |
 | 2 | First interface languages | Polish and English |
+| 3 | Labels in the contract: `fighting`, `scary`, `gambling`, `bad-language`, `flashing` | Start with these five |
+| 4 | Does a child need the password to switch to a sibling without a limit? | Yes, once any child has a limit |
+
+Decided on 2026-12-23:
+
+- **One server for each family.** The build without a server stays only for demos and development.
+- **The family game workshop is the core,** and catalogues supply games to start with.
+- **Any number of catalogues,** published as static files. Not npm.
+- **No upper age.** The official catalogue has nothing for adults only.
 
 Decided on 2026-12-22:
 
