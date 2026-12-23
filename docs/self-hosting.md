@@ -7,14 +7,13 @@ One server holds one family. It is one process and one SQLite file.
 
 ## Start
 
-**1. Run the server**, with [Docker](https://docs.docker.com/get-started/get-docker/) in a copy of this repository:
+**1. Run the server**, with [Docker](https://docs.docker.com/get-started/get-docker/):
 
 ```sh
-docker build -t berek .
-docker run -d --name berek --restart unless-stopped -p 127.0.0.1:8080:8080 -v berek-data:/data berek
+docker run -d --name berek --restart unless-stopped -p 127.0.0.1:8080:8080 -v berek-data:/data ghcr.io/gscode1/berek:0.1.0
 ```
 
-Or without Docker, with Node 24 or newer: `npm install`, `npm run build`, `npm run server`.
+Or without Docker, in a copy of this repository with Node 24 or newer: `npm install`, `npm run build`, `npm run server`.
 
 **2. Give it an `https://` address.** The server does not encrypt by itself. Two ways, on the same computer:
 
@@ -96,5 +95,13 @@ npm run build -- --site /path/to/my-berek/site.json --out /path/to/my-berek/dist
 
 `dev`, `validate` and `cover` take `--site` too, and `browser` takes `--dist` with the output folder. See [authoring.md](authoring.md).
 
-**Updating:** get the new version of this repository, read [CHANGELOG.md](../CHANGELOG.md) and build again. With Docker, run
-`docker rm -f berek` before the `docker run` command from above; the data stays in the volume `berek-data`.
+With Docker, use the finished `dist` folder instead of the one in the image: add `-v /path/to/my-berek/dist:/berek/dist:ro`
+to the `docker run` command from above.
+
+## Updating
+
+Read [CHANGELOG.md](../CHANGELOG.md) first.
+
+- **Docker:** `docker rm -f berek`, then the `docker run` command from above with the new version. The data stays in the volume
+  `berek-data`.
+- **Without Docker, or with games built into your site:** get the new version of this repository, run `npm install` and build again.
