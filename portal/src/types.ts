@@ -60,8 +60,8 @@ export interface CatalogueGame extends Omit<GameInfo, 'sdk'> {
 export interface Catalogue {
   name: string
   languages: string[]
-  /** Address of the optional sync server. */
-  sync?: string
+  /** Added by the family server when it delivers the catalogue. */
+  server?: boolean
   games: CatalogueGame[]
   skills: Record<string, Skill>
 }

@@ -1,33 +1,27 @@
-// The HTTP interface of the sync server.
-import { randomUUID } from 'node:crypto'
+// The HTTP interface of the family server. A device token can play and sync. What a parent decides needs a
+// parent token as well, which the password gives for a short time.
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { cors } from 'hono/cors'
-import { QuotaError } from './store.ts'
-import type { Changes, Store, StoredRecord } from './store.ts'
-
-export interface Options {
-  /** The portal's origin, needed only when the server runs under another address. */
-  origin?: string
-  /** Lets anyone who can read their email create an account. */
-  openRegistration?: boolean
-  /** Without it, codes come only from the command line. */
-  sendCode?(name: string, code: string): Promise<void>
-}
+import type { Store, StoredRecord } from './store.ts'
 
 const MAX_SYNC = 6_000_000 // several saved games of 1 MB
 const MAX_BODY = 10_000 // of all other requests, which anyone can send
 const MAX_RECORDS = 1000
-const NEW_ACCOUNT_MAILS_PER_HOUR = 200 // so that a public server cannot be used to flood strangers
+const MIN_PASSWORD = 8
+const TRIES = 10 // wrong passwords in TRIES_TIME, for each device and for all strangers together
+const TRIES_TIME = 15 * 60_000
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const ID = /^[0-9a-f-]{36}(:[a-z0-9._-]{1,80})?$/
 const KIND = /^[a-z]{1,20}$/ // of any kind, because only the devices know what the records mean
 const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/
+/** The kinds of records only a parent may write. */
+const DECISIONS = ['limit']
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const nameOf = (value: unknown) => (typeof value === 'string' ? value.trim().toLowerCase().slice(0, 200) : '')
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+const nameOf = (value: unknown) => textOf(value).trim().slice(0, 60) || '?'
 
 function isRecord(value: unknown): value is StoredRecord {
   return isObject(value) && typeof value.id === 'string' && ID.test(value.id) && typeof value.profile === 'string' && UUID.test(value.profile) &&
@@ -35,84 +29,113 @@ function isRecord(value: unknown): value is StoredRecord {
     typeof value.updated === 'string' && UTC.test(value.updated) && !Number.isNaN(Date.parse(value.updated)) && isObject(value.data)
 }
 
-function readChanges(value: unknown): (Changes & { since: number }) | null {
+function readChanges(value: unknown) {
   if (!isObject(value) || !Number.isSafeInteger(value.since) || (value.since as number) < 0) return null
   const { since, records, deleted } = value
   if (!Array.isArray(records) || records.length > MAX_RECORDS || !records.every(isRecord)) return null
   if (new Set(records.map(record => record.id)).size < records.length) return null
   if (!Array.isArray(deleted) || deleted.length > MAX_RECORDS || !deleted.every(id => typeof id === 'string' && UUID.test(id))) return null
-  return { since: since as number, records, deleted }
+  return { since: since as number, records, deleted: deleted as string[], parent: textOf(value.parent) }
 }
 
-export function createApp(store: Store, { origin, openRegistration = false, sendCode }: Options = {}) {
+export function createApp(store: Store, { clock = Date.now } = {}) {
   const app = new Hono()
-  let invitations: number[] = []
-  const mayInvite = () => {
-    if (!openRegistration) return false
-    invitations = invitations.filter(time => time > Date.now() - 3_600_000)
-    return invitations.length < NEW_ACCOUNT_MAILS_PER_HOUR && invitations.push(Date.now()) > 0
-  }
-  if (origin) app.use(cors({ origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['POST', 'DELETE'] }))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
   })
   app.onError((error, c) => {
-    if (error instanceof QuotaError) return c.json({ error: 'full' }, 413)
     console.error(error)
     return c.json({ error: 'server' }, 500)
   })
 
-  const body = (c: Context): Promise<unknown> => c.req.json().catch(() => null)
+  const body = async (c: Context): Promise<Record<string, unknown>> => {
+    const data: unknown = await c.req.json().catch(() => null)
+    return isObject(data) ? data : {}
+  }
   const tokenOf = (c: Context) => c.req.header('Authorization')?.replace(/^Bearer /, '') ?? ''
-
   const limit = (maxSize: number) => bodyLimit({ maxSize, onError: c => c.json({ error: 'size' }, 400) })
-  app.use('/code', limit(MAX_BODY))
-  app.use('/login', limit(MAX_BODY))
-  // Reads a large body only for someone who is signed in.
-  app.use('/sync', async (c, next) => (store.session(tokenOf(c)) === null ? c.json({ error: 'session' }, 401) : next()), limit(MAX_SYNC))
+  const small = limit(MAX_BODY)
 
-  // The answer never tells whether an account exists.
-  app.post('/code', async c => {
-    const data = await body(c)
-    const name = isObject(data) ? nameOf(data.name) : ''
-    const request = randomUUID()
-    if (sendCode && /^[^\s@<>",;:]+@[^\s@<>",;:]+$/.test(name) && (store.hasAccount(name) || mayInvite())) {
-      const code = store.createCode(name, request)
-      // Not awaited, because the waiting time would tell that the account exists.
-      if (code) sendCode(name, code).catch(error => console.error('mail failed:', error.message))
-    }
-    return c.json({ mail: Boolean(sendCode), request })
+  const failures = new Map<string, number[]>()
+  /** Checks the password for a device, or for a stranger without one. */
+  function tryPassword(password: string, device = ''): 'right' | 'wrong' | 'wait' {
+    const recent = (failures.get(device) ?? []).filter(time => time > clock() - TRIES_TIME)
+    if (recent.length >= TRIES) return 'wait'
+    if (store.isPassword(password)) return 'right'
+    failures.set(device, [...recent, clock()])
+    return 'wrong'
+  }
+  const refuse = (c: Context, why: 'wrong' | 'wait') => c.json({ error: why }, why === 'wait' ? 429 : 403)
+
+  app.get('/status', c => c.json({ setUp: store.isSetUp() }))
+
+  /** The first password, or a new one after `node server/main.ts reset`. Also connects this device. */
+  app.post('/setup', small, async c => {
+    const { code, password, name } = await body(c)
+    if (textOf(password).length < MIN_PASSWORD) return c.json({ error: 'short' }, 400)
+    if (!store.useCode('setup', textOf(code))) return refuse(c, 'wrong')
+    store.setPassword(textOf(password))
+    const token = store.addDevice(nameOf(name))
+    return c.json({ token, parent: store.addParent(store.device(token)!) })
   })
 
-  app.post('/login', async c => {
-    const data = await body(c)
-    if (!isObject(data) || typeof data.code !== 'string') return c.json({ error: 'code' }, 403)
-    const code = data.code.replace(/[\s-]/g, '').toUpperCase()
-    const token = store.logIn(nameOf(data.name), code, typeof data.request === 'string' ? data.request : '')
-    return token ? c.json({ token }) : c.json({ error: 'code' }, 403)
+  app.post('/connect', small, async c => {
+    const { code, password, name } = await body(c)
+    if (code !== undefined) return store.useCode('connect', textOf(code)) ? c.json({ token: store.addDevice(nameOf(name)) }) : refuse(c, 'wrong')
+    const result = tryPassword(textOf(password))
+    return result === 'right' ? c.json({ token: store.addDevice(nameOf(name)) }) : refuse(c, result)
   })
 
-  app.post('/logout', c => {
-    store.logOut(tokenOf(c))
+  /** A device leaves by itself. */
+  app.delete('/device', c => {
+    const device = store.device(tokenOf(c))
+    if (device) store.removeDevice(device)
     return c.json({})
   })
 
-  app.post('/sync', async c => {
+  app.post('/parent', small, async c => {
+    const device = store.device(tokenOf(c))
+    if (!device) return c.json({ error: 'device' }, 401)
+    const result = tryPassword(textOf((await body(c)).password), device)
+    return result === 'right' ? c.json({ parent: store.addParent(device) }) : refuse(c, result)
+  })
+
+  // Reads a large body only for a connected device.
+  app.post('/sync', async (c, next) => (store.device(tokenOf(c)) ? next() : c.json({ error: 'device' }, 401)), limit(MAX_SYNC), async c => {
     const changes = readChanges(await body(c))
-    // Checked again after waiting for the body: the session can end in the meantime.
-    const account = store.session(tokenOf(c))
-    if (account === null) return c.json({ error: 'session' }, 401)
+    // Checked again after waiting for the body: the device can be removed in the meantime.
+    const device = store.device(tokenOf(c))
+    if (!device) return c.json({ error: 'device' }, 401)
     if (!changes) return c.json({ error: 'records' }, 400)
-    return c.json(store.sync(account, changes.since, changes))
+    const decisions = changes.records.filter(record => DECISIONS.includes(record.kind))
+    if (decisions.length || changes.deleted.length) {
+      if (store.parent(changes.parent) !== device) return c.json({ error: 'parent' }, 403)
+      store.decide({ records: decisions, deleted: changes.deleted })
+    }
+    return c.json(store.sync(changes.since, changes.records.filter(record => !decisions.includes(record))))
   })
 
-  app.delete('/account', c => {
-    const account = store.session(tokenOf(c))
-    if (account === null) return c.json({ error: 'session' }, 401)
-    store.deleteAccount(account)
+  const parents = new Hono<{ Variables: { device: string } }>()
+  parents.use(async (c, next) => {
+    const device = store.parent(tokenOf(c))
+    if (!device) return c.json({ error: 'parent' }, 403)
+    c.set('device', device)
+    await next()
+  })
+  parents.get('/devices', c => c.json({ devices: store.devices().map(device => ({ ...device, current: device.id === c.get('device') })) }))
+  parents.delete('/devices/:id', c => {
+    store.removeDevice(c.req.param('id'))
     return c.json({})
   })
+  parents.post('/code', c => c.json({ code: store.createCode('connect') }))
+  parents.post('/password', small, async c => {
+    const password = textOf((await body(c)).password)
+    if (password.length < MIN_PASSWORD) return c.json({ error: 'short' }, 400)
+    store.setPassword(password)
+    return c.json({ parent: store.addParent(c.get('device')) })
+  })
+  app.route('/parents', parents)
 
   return app
 }

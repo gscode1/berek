@@ -1,74 +1,95 @@
-// The connection to the optional sync server. The device always has all data, so everything works without it.
+// The connection to the family server. The device always has all data, so children can play without a connection.
 import { isObject } from '../../sdk/protocol.ts'
 import { isRecord } from './records.ts'
 import type { DataRecord } from './records.ts'
 import { allRecords, allUnsent, applySync, device, markAllUnsent } from './store.ts'
 
-export type Outcome = 'done' | 'offline' | 'signed-out' | 'full'
+export type Outcome = 'done' | 'offline' | 'disconnected'
+export interface ConnectedDevice { id: string; name: string; used: string; current: boolean }
 
 const BATCH = 3_000_000 // bytes; the server accepts twice as much
 const BATCH_RECORDS = 500
 
-// The number of the last change this device has seen is kept as "seen". Until 2026-12 it was called "since", and
-// records of unknown kinds were dropped. The new name makes every device ask for everything once more.
+let server = false
+/** Whether this site belongs to a family server. Without one, it is a demo that works on its own. */
+export const useServer = (found: boolean) => (server = found)
+export const hasServer = () => server
+export const isConnected = () => Boolean(server && device.get('token'))
 
-let server = ''
-export const useServer = (address: string) => (server = address)
-export const hasServer = () => Boolean(server)
-export const isSignedIn = () => Boolean(server && device.get('token'))
+/** The token of the parent session. It is only in memory, so it ends with the page. */
+let parent = ''
+export const lock = () => (parent = '')
 
-async function request(method: string, path: string, body: unknown = {}): Promise<{ status: number; data: Record<string, unknown> }> {
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${device.get('token') ?? ''}` }
-  const reply = await fetch(new URL(path, `${new URL(server, document.baseURI).href.replace(/\/*$/, '')}/`), { method, headers, body: JSON.stringify(body) })
-  const data = await reply.json().catch(() => ({}))
-  return { status: reply.status, data: isObject(data) ? data : {} }
+/** The server refused. 403: wrong password or code, or the parent session has ended. 429: too many tries. */
+export class Refused extends Error {
+  status: number
+  constructor(status: number) {
+    super(`refused: ${status}`)
+    this.status = status
+  }
 }
 
-/** The server ties a mailed code to the request that asked for it. */
-let codeRequest: unknown
-
-/** Asks for a login code. Tells whether this server can send mail at all. */
-export async function requestCode(name: string): Promise<boolean> {
-  const { data } = await request('POST', 'code', { name })
-  codeRequest = data.request
-  return data.mail === true
+async function request(method: string, path: string, body?: object, token = device.get('token') ?? ''): Promise<Record<string, unknown>> {
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+  const reply = await fetch(`api/${path}`, { method, headers, body: body && JSON.stringify(body) })
+  if (reply.status >= 400 && reply.status < 500) throw new Refused(reply.status)
+  const data = await reply.json() // the login page of a public network fails here
+  if (!reply.ok || !isObject(data)) throw new Error(`the server answered ${reply.status}`)
+  return data
 }
 
-export async function signIn(name: string, code: string): Promise<boolean> {
-  const { status, data } = await request('POST', 'login', { name, code, request: codeRequest })
-  if (status === 403) return false
-  if (typeof data.token !== 'string') throw new Error(`login failed: ${status}`)
-  device.set('token', data.token)
-  device.set('account', name)
+async function join(token: unknown) {
+  if (typeof token !== 'string') throw new Error('the server sent no token')
+  const before = device.get('token')
+  await markAllUnsent()
   device.set('seen', '0')
-  await markAllUnsent(name)
-  return true
+  device.set('token', token)
+  // After a reset, this device must not be in the list twice.
+  if (before) await request('DELETE', 'device', undefined, before).catch(() => {})
 }
-
 function forget() {
-  for (const name of ['token', 'account', 'seen'] as const) device.remove(name)
+  lock()
+  device.remove('token')
+  device.remove('seen')
 }
 
-/** Ends the session. The data stays on the device and in the account. */
-export async function signOut() {
-  await sync() // the account gets the last results and deletions
-  await request('POST', 'logout').catch(() => {}) // offline: the session ends on its own after a year
+/** Whether a parent has chosen a password. */
+export const isSetUp = async () => (await request('GET', 'status')).setUp === true
+export async function setUp(code: string, password: string, name: string) {
+  const data = await request('POST', 'setup', { code, password, name })
+  await join(data.token)
+  parent = String(data.parent)
+}
+export const connect = async (key: { code: string } | { password: string }, name: string) => join((await request('POST', 'connect', { ...key, name })).token)
+
+export async function unlock(password: string) {
+  parent = String((await request('POST', 'parent', { password })).parent)
+}
+export const connectedDevices = async () => (await request('GET', 'parents/devices', undefined, parent)).devices as ConnectedDevice[]
+export const removeDevice = (id: string) => request('DELETE', `parents/devices/${id}`, undefined, parent)
+export const connectCode = async () => String((await request('POST', 'parents/code', {}, parent)).code)
+export async function changePassword(password: string) {
+  parent = String((await request('POST', 'parents/password', { password }, parent)).parent)
+}
+/** This device leaves the family. Its data stays on the server. */
+export async function disconnect() {
+  await sync() // the server gets the last results
+  await request('DELETE', 'device').catch(() => {}) // offline: a parent can remove it from another device
   forget()
 }
 
-/** Deletes everything on the server. The data stays on the device. */
-export async function deleteAccount() {
-  const { status } = await request('DELETE', 'account')
-  if (status !== 200 && status !== 401) throw new Error(`deleting failed: ${status}`)
-  forget()
+async function send(records: DataRecord[], deleted: string[] = []) {
+  const data = await request('POST', 'sync', { since: Number(device.get('seen') ?? 0), records, deleted, parent })
+  if (!Array.isArray(data.records) || !Array.isArray(data.deleted) || !Number.isSafeInteger(data.seq)) throw new Error('the server sent no records')
+  await applySync(records, { records: data.records.filter(isRecord), deleted: data.deleted.filter(id => typeof id === 'string') })
+  device.set('seen', String(data.seq))
+  return Boolean(data.more)
 }
 
 /** Exchanges changes with the server until neither side has more. */
-async function exchange(): Promise<Outcome> {
-  while (isSignedIn()) {
-    const token = device.get('token')
-    const unsent = await allUnsent()
-    const waiting = new Set(unsent.filter(({ deletedFrom }) => !deletedFrom).map(({ id }) => id))
+async function exchange() {
+  for (let more = true; more;) {
+    const waiting = new Set((await allUnsent()).map(({ id }) => id))
     const records: DataRecord[] = []
     let size = 0
     let rest = false
@@ -82,28 +103,30 @@ async function exchange(): Promise<Outcome> {
       records.push(record)
       size += length
     }
-    // Deletions go last, because joining two players first moves the rounds and then deletes one player.
-    const deleted = rest ? [] : unsent.filter(({ deletedFrom }) => deletedFrom).map(({ id }) => id)
-    const { status, data } = await request('POST', 'sync', { since: Number(device.get('seen') ?? 0), records, deleted })
-    if (device.get('token') !== token) return 'signed-out' // signed out while waiting for the answer
-    if (status === 401) {
-      forget()
-      return 'signed-out'
-    }
-    if (status === 413) return 'full'
-    if (status !== 200 || !Array.isArray(data.records) || !Array.isArray(data.deleted) || !Number.isSafeInteger(data.seq)) throw new Error(`sync failed: ${status}`)
-    await applySync({ records, deleted }, {
-      records: data.records.filter(isRecord),
-      deleted: data.deleted.filter(id => typeof id === 'string'),
-    })
-    device.set('seen', String(data.seq))
-    if (!rest && !data.more) return 'done'
+    more = (await send(records)) || rest
   }
-  return 'signed-out'
 }
 
 /** Only one tab talks to the server at a time. */
-export const sync = (): Promise<Outcome> => navigator.locks.request('berek-sync', () => exchange().catch(error => {
-  console.warn(error)
-  return 'offline' as const
-}))
+const alone = <T>(action: () => Promise<T>): Promise<T> => navigator.locks.request('berek-sync', action) as Promise<T>
+
+export const sync = (): Promise<Outcome> => alone(async () => {
+  if (!isConnected()) return 'disconnected'
+  try {
+    await exchange()
+    return 'done'
+  } catch (error) {
+    if (error instanceof Refused && error.status === 401) {
+      forget()
+      return 'disconnected'
+    }
+    console.warn(error)
+    return 'offline'
+  }
+})
+
+/** Sends what only a parent may decide. It fails without a connection, so a parent never believes in a limit that is not there. */
+export const decide = (records: DataRecord[], deleted: string[] = []) => alone(async () => {
+  await exchange() // first, because joining two players moves the rounds before one player is deleted
+  await send(records, deleted)
+})

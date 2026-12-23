@@ -1,4 +1,4 @@
-# The portal and the sync server in one container. See docs/self-hosting.md.
+# The portal and the family server in one container. See docs/self-hosting.md.
 FROM node:26-slim AS build
 WORKDIR /berek
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1

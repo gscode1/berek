@@ -24,7 +24,8 @@ export function readBackup(text: string): DataRecord[] | 'damaged' | 'newer' {
   // Copies only the known fields of each record.
   const records = data.records.map(({ id, profile, kind, updated, data }) => ({ id, profile, kind, updated, data }) as DataRecord)
   const profiles = new Set(records.filter(record => record.kind === 'profile').map(record => record.id))
-  return records.filter(record => profiles.has(record.profile))
+  // A limit is a decision, not a result: an old backup must not change it.
+  return records.filter(record => profiles.has(record.profile) && record.kind !== 'limit')
 }
 
 export interface Merge {
@@ -64,7 +65,7 @@ export function joinProfiles(records: DataRecord[], from: string, to: string): M
   // Later than the stored version even if the clock of this device is slow, or the server would keep the old one.
   const later = (time: string) => new Date(Math.max(Date.now(), Date.parse(time) + 1)).toISOString()
   const here = new Map(records.filter(record => record.profile === to).map(record => [record.id, record]))
-  const moved = records.filter(record => record.profile === from && record.kind !== 'profile').map(record => {
+  const moved = records.filter(record => record.profile === from && record.kind !== 'profile' && record.kind !== 'limit').map(record => {
     const id = record.id.replace(`${from}:`, `${to}:`)
     const result = { ...record, id, profile: to, updated: later(record.updated) } as DataRecord
     const same = here.get(id)

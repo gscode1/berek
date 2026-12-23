@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Dialog } from './Dialog.tsx'
+import { PasswordForm, TimeLeft } from './Family.tsx'
+import { limitOf } from './limit.ts'
 import type { PageProps } from './main.tsx'
 import { removeOffline, savedGames, saveOffline } from './packages.ts'
 import { fitting } from './language.ts'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { playerIn } from './profiles.ts'
 import { device } from './store.ts'
+import { lock } from './sync.ts'
 import { languageName, localized, t, wanted } from './text.ts'
 import type { CatalogueGame } from './types.ts'
 
@@ -70,6 +73,7 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
           </aside>
         )}
         {!online && <p class="hint" role="status">{t.offline}</p>}
+        <TimeLeft records={records} profile={player?.id} />
         <div class="filters">
           <div class="subjects">
             {[undefined, ...subjects].map(id => (
@@ -93,7 +97,7 @@ export function CataloguePage({ catalogue, records, profiles, reload }: PageProp
         </ul>
       </main>
       <footer class="bottom"><a class="quiet" href="#parents">{t.parents}</a></footer>
-      {choosing && <PlayerPicker profiles={profiles} current={player?.id} onClose={() => setChoosing(false)} reload={reload} />}
+      {choosing && <PlayerPicker profiles={profiles} locked={profiles.some(({ id }) => (limitOf(records, id)?.minutes ?? null) !== null)} current={player?.id} onClose={() => setChoosing(false)} reload={reload} />}
     </>
   )
 }
@@ -131,14 +135,24 @@ function GameCard({ game, saved, online, onSaved }: {
   )
 }
 
-function PlayerPicker({ profiles, current, onClose, reload }: {
-  profiles: PageProps['profiles']; current?: string; onClose(): void; reload(): Promise<void>
+/** Once a child has a limit, only a parent changes the player: another player would mean more time. */
+function PlayerPicker({ profiles, locked, current, onClose, reload }: {
+  profiles: PageProps['profiles']; locked: boolean; current?: string; onClose(): void; reload(): Promise<void>
 }) {
   const [adding, setAdding] = useState(!profiles.length)
+  const [asking, setAsking] = useState(locked)
   const done = async () => {
     await reload()
     onClose()
   }
+  if (asking) return (
+    <Dialog onClose={onClose}>
+      <h2>{t.whoPlays}</h2>
+      <PasswordForm text={t.switchNeedsPassword} onPass={() => { lock(); setAsking(false) }}>
+        <button type="button" class="quiet" onClick={onClose}>{t.close}</button>
+      </PasswordForm>
+    </Dialog>
+  )
   if (adding) return <PlayerEditor onClose={onClose} onSaved={done} />
   return (
     <Dialog onClose={onClose}>

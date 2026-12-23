@@ -1,8 +1,8 @@
-import { useState } from 'preact/hooks'
-import { Account } from './Account.tsx'
+import { useEffect, useState } from 'preact/hooks'
 import { createBackup, joinProfiles, mergeBackup, readBackup, renewIds } from './backup.ts'
 import type { Merge } from './backup.ts'
 import { Confirm, Dialog } from './Dialog.tsx'
+import { DailyLimit, Devices, PasswordForm } from './Family.tsx'
 import type { PageProps } from './main.tsx'
 import { PlayerEditor } from './PlayerEditor.tsx'
 import { skillProgress } from './progress.ts'
@@ -10,18 +10,26 @@ import type { ItemProgress } from './progress.ts'
 import { playTime } from './playtime.ts'
 import type { DataRecord, ProfileRecord, RoundRecord, SaveRecord } from './records.ts'
 import { allRecords, deleteEverything, deleteProfile, device, now, putRecords } from './store.ts'
-import { hasServer, isSignedIn, signOut } from './sync.ts'
+import { decide, disconnect, hasServer, lock } from './sync.ts'
 import { language, languageName, localized, t } from './text.ts'
 import type { Catalogue, Skill } from './types.ts'
 
 export function ParentArea(props: PageProps) {
   const [open, setOpen] = useState(false)
-  return open ? <Overview {...props} /> : <AdultCheck onPass={() => setOpen(true)} />
+  useEffect(() => () => void lock(), [])
+  if (open) return <Overview {...props} />
+  if (!hasServer()) return <AdultCheck onPass={() => setOpen(true)} />
+  return (
+    <main class="parents gate">
+      <header><h1>{t.parents}</h1><a class="quiet" href="#">{t.back}</a></header>
+      <PasswordForm onPass={() => setOpen(true)} />
+    </main>
+  )
 }
 
 const newDigits = () => Array.from({ length: 3 }, () => 1 + Math.floor(Math.random() * 9))
 
-/** Keeps young children from deleting data by accident. It is not a security feature. */
+/** For a demo without a family server. Keeps young children from deleting data by accident. It is not a security feature. */
 function AdultCheck({ onPass }: { onPass(): void }) {
   const [digits, setDigits] = useState(newDigits)
   const [value, setValue] = useState('')
@@ -49,6 +57,9 @@ function AdultCheck({ onPass }: { onPass(): void }) {
   )
 }
 
+/** With a server, a player is deleted on all devices, and only a parent session can do that. */
+const removePlayer = (id: string) => (hasServer() ? decide([], [id]) : deleteProfile(id))
+
 function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) {
   const [chosen, setChosen] = useState(device.get('profile'))
   const [editing, setEditing] = useState(false)
@@ -75,6 +86,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
       )}
       {rounds.length ? <Results catalogue={catalogue} rounds={rounds} /> : <p class="card">{t.nothingYet}</p>}
       <PlayTime catalogue={catalogue} records={records.filter(record => record.profile === profile?.id)} />
+      {hasServer() && profile && <DailyLimit key={profile.id} profile={profile.id} records={records} reload={reload} />}
       {rounds.length > 0 && <Rounds catalogue={catalogue} rounds={rounds} reload={reload} />}
       {profile && (
         <>
@@ -87,7 +99,7 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
         </>
       )}
       <DeviceData records={records} saveTitle={saveTitle} reload={reload} />
-      {catalogue.sync && <Account outcome={outcome} reload={reload} />}
+      {hasServer() && <Devices outcome={outcome} reload={reload} />}
       <h2>{t.language}</h2>
       <div class="row">
         {catalogue.languages.map(code => (
@@ -99,8 +111,8 @@ function Overview({ catalogue, records, profiles, outcome, reload }: PageProps) 
       {editing && <PlayerEditor profile={profile} languages={languages} onClose={() => setEditing(false)} onSaved={async () => { await reload(); setEditing(false) }} />}
       {joining && <Join profile={profile!} profiles={profiles} saveTitle={saveTitle} onClose={() => setJoining(false)} reload={reload} />}
       {deleting && (
-        <Confirm text={isSignedIn() ? t.deletePlayerEverywhere(name) : t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
-          await deleteProfile(profile!.id)
+        <Confirm text={hasServer() ? t.deletePlayerEverywhere(name) : t.deletePlayerSure(name)} onClose={() => setDeleting(false)} onConfirm={async () => {
+          await removePlayer(profile!.id)
           await reload()
         }} />
       )}
@@ -275,8 +287,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
     const backup = readBackup(await file.text())
     if (backup === 'damaged') return setMessage(t.importDamaged)
     if (backup === 'newer') return setMessage(t.importNewer)
-    // The account remembers deleted players, so a restored one has to come back as a new player. That also
-    // holds before signing in, because the account may delete the player again afterwards.
+    // The server remembers deleted players, so a restored one has to come back as a new player.
     const here = await allRecords()
     const result = mergeBackup(here, hasServer() ? renewIds(backup, here) : backup)
     if (result.conflicts.length) setMerge(result)
@@ -287,7 +298,7 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
     <>
       <h2>{t.data}</h2>
       <div class="card">
-        <p style="margin-top:0">{isSignedIn() ? t.dataTextAccount : t.dataText}</p>
+        <p style="margin-top:0">{hasServer() ? t.dataTextServer : t.dataText}</p>
         <p role="status">{kept ? t.protected : refused ? t.protectRefused : t.notProtected}</p>
         <div class="row">
           <button onClick={download} disabled={!records.length}>{t.exportData}</button>
@@ -307,10 +318,10 @@ function DeviceData({ records, saveTitle, reload }: { records: PageProps['record
           <button class="danger" disabled={!records.length} onClick={() => setDeleting(true)}>{t.deleteAll}</button>
         </div>
         {message && <p role="status">{message}</p>}
-        <details><summary>{t.installTitle}</summary><p>{t.installSteps}</p></details>
+        <details><summary>{t.installTitle}</summary><p>{hasServer() ? t.installServer : t.installSteps}</p></details>
       </div>
       {merge && <ChooseSaves merge={merge} title={saveTitle} text={t.whichSave} names={[t.keepDevice, t.keepBackup]} onClose={() => setMerge(undefined)} onDone={finish} />}
-      {deleting && <Confirm text={isSignedIn() ? t.deleteAllHere : t.deleteAllSure} onClose={() => setDeleting(false)} onConfirm={async () => { await signOut(); await deleteEverything(); await reload() }} />}
+      {deleting && <Confirm text={hasServer() ? t.deleteAllHere : t.deleteAllSure} onClose={() => setDeleting(false)} onConfirm={async () => { if (hasServer()) await disconnect(); await deleteEverything(); await reload() }} />}
     </>
   )
 }
@@ -328,7 +339,7 @@ function Join({ profile, profiles, saveTitle, onClose, reload }: {
   const nameOf = ({ data }: ProfileRecord) => `${data.picture} ${data.nickname || t.player}`
   const finish = async ({ changed }: Merge) => {
     await putRecords(changed)
-    await deleteProfile(other!.id)
+    await removePlayer(other!.id)
     await reload()
     onClose()
   }

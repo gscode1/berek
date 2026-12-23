@@ -9,6 +9,12 @@ iframe {
 #message { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 24px; text-align: center; font-size: 1.25rem; pointer-events: none; }
 #message a { pointer-events: auto; display: block; margin-top: 16px; color: var(--sun); }
 
+/* Over the game, but never in the way of a tap. */
+#notice {
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 144px);
+  padding: 8px 18px; border-radius: 22px; background: var(--sun); color: var(--ink); font-weight: 800; text-align: center; pointer-events: none;
+}
+
 /* Games keep the top right 64 x 64 px clear for this button. */
 #pause {
   position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 48px; height: 48px; padding: 11px;

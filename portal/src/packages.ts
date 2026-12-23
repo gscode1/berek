@@ -47,6 +47,8 @@ export interface LoadedGame {
   /** Of the file that is played, which can be older than the catalogue. */
   version: string
   skills: Record<string, Skill>
+  /** Whether the site belongs to a family server. */
+  server: boolean
 }
 
 /** Everything about a game except its page comes from the catalogue, which is kept for offline use. */
@@ -58,7 +60,9 @@ export async function loadGame(id: string): Promise<LoadedGame> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const packed: PackedGame = await response.json()
     if (packed.format > 1) throw new Error('this game needs a newer version of Berek')
-    return { game, packed, version: address.split('.').at(-2)!, skills: Object.fromEntries(game.skills.map(skill => [skill, catalogue.skills[skill]!])) }
+    return {
+      game, packed, server: catalogue.server === true, version: address.split('.').at(-2)!, skills: Object.fromEntries(game.skills.map(skill => [skill, catalogue.skills[skill]!])),
+    }
   }
 
   const cache = await games()

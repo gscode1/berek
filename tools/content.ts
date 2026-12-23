@@ -14,7 +14,6 @@ const LABELS = ['fighting', 'scary', 'gambling', 'bad-language', 'flashing']
 export interface Site {
   name: string
   languages: string[]
-  sync?: string
   /** `file` names the only file of a game without a folder. Our own games have stricter rules. */
   games: { id: string; folder: string; file?: string; official: boolean; info: GameInfo }[]
   skills: Record<string, Skill>
@@ -123,16 +122,12 @@ export function loadSite(settingsFile = path.join(root, 'site.json')): Site {
   const base = path.dirname(path.resolve(settingsFile))
   const site: Site = { name: String(settings.name ?? 'Berek'), languages: PORTAL_LANGUAGES, games: [], skills: {}, problems, folders: [] }
 
-  for (const key of unknownKeys(settings, ['name', 'languages', 'content', 'sync'])) problems.push(`${settingsFile}: unknown field "${key}"`)
+  for (const key of unknownKeys(settings, ['name', 'languages', 'content'])) problems.push(`${settingsFile}: unknown field "${key}"`)
   if (settings.languages !== undefined) {
     const languages = settings.languages
     if (!Array.isArray(languages) || !languages.length || !languages.every(language => PORTAL_LANGUAGES.includes(language)))
       problems.push(`${settingsFile}: "languages" may list only ${PORTAL_LANGUAGES.join(', ')}`)
     else site.languages = languages
-  }
-  if (settings.sync !== undefined) {
-    if (typeof settings.sync === 'string' && /^(https:\/\/|http:\/\/localhost[:/]|\.\/)/.test(settings.sync)) site.sync = settings.sync
-    else problems.push(`${settingsFile}: "sync" must start with https:// or, on the same host, with ./`)
   }
 
   const content = settings.content ?? ['.']

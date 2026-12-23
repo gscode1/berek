@@ -25,6 +25,7 @@ function start({ replies = true, fails = false } = {}) {
       stored.set(record.id, structuredClone(record))
     },
     addTime: async seconds => void times.push(seconds),
+    onRoundEnd: () => {},
     load: async () => [...stored.values()] as DataRecord[],
     onConnect() {},
     onFailure: () => failures++,

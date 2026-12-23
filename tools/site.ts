@@ -43,7 +43,7 @@ export async function buildContent(settingsFile: string | undefined): Promise<Co
   }))
 
   const catalogue: Catalogue = {
-    name: site.name, languages: site.languages, ...(site.sync && { sync: site.sync }),
+    name: site.name, languages: site.languages,
     games: games.filter(game => game !== undefined), skills: site.skills,
   }
   files.set('catalogue.json', Buffer.from(JSON.stringify(catalogue)))

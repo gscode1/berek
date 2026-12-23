@@ -103,4 +103,5 @@ td:last-child, th:last-child { padding-right: 0; }
 .ask { font: 700 1.5rem/1.3 'Baloo 2', sans-serif; text-align: center; }
 .gate { max-width: 440px; }
 .gate form { display: grid; gap: 16px; }
-.gate input { font-size: 1.75rem; text-align: center; letter-spacing: 0.3em; }
+.gate input[inputmode='numeric'], .gate .code { font-size: 1.75rem; text-align: center; letter-spacing: 0.15em; }
+dialog form.card { padding: 0; background: none; }

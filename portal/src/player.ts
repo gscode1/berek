@@ -1,15 +1,17 @@
 import sdk from 'virtual:sdk'
 import { loadGame } from './packages.ts'
+import { choose } from './language.ts'
+import { timeLeft, verdict } from './limit.ts'
 import { gamePage } from './page.ts'
 import { currentProfile } from './profiles.ts'
 import { createSession } from './session.ts'
-import { addPlayTime, putPlayed, recordsOf } from './store.ts'
+import { addPlayTime, device, putPlayed, recordsOf, timeRecords } from './store.ts'
 import { language, localized, t, wanted } from './text.ts'
-import { choose } from './language.ts'
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const message = find('message')
 const pause = find<HTMLButtonElement>('pause')
+const notice = find('notice')
 const menu = find<HTMLDialogElement>('menu')
 const exit = find<HTMLAnchorElement>('exit')
 
@@ -20,9 +22,28 @@ find('paused').textContent = t.paused
 find('continue').querySelector('span')!.textContent = t.goOn
 exit.textContent = t.exit
 
+function link(address: string, text: string) {
+  const anchor = document.createElement('a')
+  anchor.href = address
+  anchor.textContent = text
+  message.append(anchor)
+}
+
+function showTimeUp() {
+  message.textContent = t.timeUp
+  message.hidden = false
+  link('./', t.exit)
+  link('./#parents', t.moreTime)
+}
+
 async function start() {
   const id = new URLSearchParams(location.search).get('game') ?? ''
-  const [{ game, packed, version, skills }, profile] = await Promise.all([loadGame(id), currentProfile()])
+  const { game, packed, version, skills, server } = await loadGame(id)
+  if (server && !device.get('token')) return location.replace('./')
+  const profile = await currentProfile() // after the check, because it can create a player
+  const readLeft = async () => timeLeft(await timeRecords(profile.id), profile.id)
+  let left = await readLeft()
+  if (verdict(left, false) === 'end') return showTimeUp()
   const items = Object.fromEntries(Object.entries(skills).map(([skill, data]) => [skill, Object.keys(data.items)]))
   document.title = localized(game.title)
 
@@ -37,19 +58,48 @@ async function start() {
     language: choose(wanted, game.languages) ?? wanted[0]!,
     send: data => frame.contentWindow?.postMessage(data, '*'),
     put: putPlayed,
-    addTime: seconds => addPlayTime(profile.id, id, seconds),
+    addTime: async seconds => {
+      await addPlayTime(profile.id, id, seconds)
+      await checkTime()
+    },
     load: () => recordsOf(profile.id),
     onConnect: show,
+    // The child still sees how the round went.
+    onRoundEnd: () => left !== null && left <= 0 && setTimeout(finish, 10_000),
     onFailure: () => {
       message.textContent = t.storeFailed
       message.hidden = false
     },
   })
 
+  let finished = false
+  async function finish() {
+    if (finished) return
+    finished = true
+    await session.exit() // the game saves in its pause signal
+    frame.remove()
+    if (menu.open) menu.close()
+    pause.hidden = notice.hidden = true
+    showTimeUp()
+  }
+  let told = ''
+  async function checkTime() {
+    left = await readLeft()
+    const now = verdict(left, session.inRound())
+    if (now === 'end') void finish()
+    if (now === told) return
+    told = now
+    notice.hidden = now === 'play' || now === 'end'
+    notice.textContent = now === 'warn' ? t.minutesLeft(Math.ceil(left! / 60)) : t.finishRound
+    if (now === 'warn') setTimeout(() => told === 'warn' && (notice.hidden = true), 8000)
+  }
+
   // A game without the SDK never connects, so a loaded page is enough.
   function show() {
+    if (finished) return
     message.hidden = true
     session.begin()
+    void checkTime()
   }
   frame.addEventListener('load', show, { once: true })
 
@@ -66,6 +116,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => document.hidden && void stop())
   addEventListener('pagehide', () => void session.pause())
   menu.onclose = () => {
+    if (finished) return
     session.resume()
     frame.focus()
   }
@@ -87,8 +138,5 @@ async function start() {
 start().catch(error => {
   console.error(error)
   message.textContent = t.gameFailed
-  const back = document.createElement('a')
-  back.href = './'
-  back.textContent = t.exit
-  message.append(back)
+  link('./', t.exit)
 })

@@ -1,65 +1,106 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApp } from '../server/app.ts'
-import type { Options } from '../server/app.ts'
 import { openStore } from '../server/store.ts'
 
+const PASSWORD = 'correct horse'
 const child = '11111111-2222-3333-4444-555555555555'
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString()
 const profile = (minute: number, nickname = 'A', id = child) => ({ id, profile: id, kind: 'profile', updated: at(minute), data: { nickname } })
 const round = (n: number, owner = child) => ({ id: `99999999-2222-3333-4444-${String(n).padStart(12, '0')}`, profile: owner, kind: 'round', updated: at(0), data: { n } })
+const limit = (minutes: number) => ({ id: `${child}:time.limit`, profile: child, kind: 'limit', updated: at(0), data: { minutes } })
 
-function start(options: Options & { quota?: number } = {}) {
+async function start() {
   let time = Date.UTC(2026, 0, 1, 12)
-  const store = openStore(':memory:', { quota: options.quota, clock: () => time })
-  const app = createApp(store, options)
+  const clock = () => time
+  const store = openStore(':memory:', { clock })
+  const app = createApp(store, { clock })
   const call = async (method: string, path: string, body?: unknown, token = '') => {
     const reply = await app.request(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${token}` } })
     return { status: reply.status, body: (await reply.json()) as any }
   }
-  const logIn = async (name = 'parent') => (await call('POST', '/login', { name, code: store.createCode(name)! })).body.token as string
-  const sync = async (token: string, since = 0, records: unknown[] = [], deleted: string[] = []) => (await call('POST', '/sync', { since, records, deleted }, token)).body
-  return { store, call, logIn, sync, pass: (milliseconds: number) => (time += milliseconds) }
+  const first = (await call('POST', '/setup', { code: store.createCode('setup'), password: PASSWORD, name: 'Phone' })).body as { token: string; parent: string }
+  const connect = async (name = 'Tablet') => (await call('POST', '/connect', { password: PASSWORD, name })).body.token as string
+  const unlock = async (token: string) => (await call('POST', '/parent', { password: PASSWORD }, token)).body.parent as string
+  const send = (token: string, since = 0, records: unknown[] = [], deleted: string[] = [], parent?: string) => call('POST', '/sync', { since, records, deleted, parent }, token)
+  const sync = async (...given: Parameters<typeof send>) => (await send(...given)).body
+  return { store, call, first, connect, unlock, send, sync, pass: (milliseconds: number) => (time += milliseconds) }
 }
 
-test('a code works once, for its own name, and not for long', async () => {
-  const { store, call, pass } = start()
-  const code = store.createCode('parent')!
-  assert.match(code, /^[A-Z2-9]{12}$/)
-  assert.equal((await call('POST', '/login', { name: 'other', code })).status, 403)
-  assert.equal((await call('POST', '/login', { name: ' Parent ', code: `${code.slice(0, 4)}-${code.slice(4).toLowerCase()}` })).status, 200)
-  assert.equal((await call('POST', '/login', { name: 'parent', code })).status, 403)
-  const late = store.createCode('parent')!
+test('only the code from the log can choose the password, once', async () => {
+  const store = openStore(':memory:')
+  const app = createApp(store)
+  const setUp = async (code: string, password = PASSWORD) => (await app.request('/setup', { method: 'POST', body: JSON.stringify({ code, password }) })).status
+  const isSetUp = async () => ((await (await app.request('/status')).json()) as any).setUp
+  const old = store.createCode('setup')
+  const code = store.createCode('setup')
+  assert.equal(await isSetUp(), false)
+  assert.equal((await app.request('/connect', { method: 'POST', body: '{"password":""}' })).status, 403, 'no password is not an empty password')
+  assert.equal(await setUp(old), 403, 'a newer code replaces it')
+  assert.equal(await setUp(store.createCode('connect')), 403, 'a connect code is not enough')
+  assert.equal(await setUp(code, 'short'), 400)
+  assert.equal(await setUp(`${code.slice(0, 5)}-${code.slice(5).toLowerCase()}`), 200)
+  assert.equal(await isSetUp(), true)
+  assert.equal(await setUp(code), 403)
+})
+
+test('a forgotten password is replaced, and devices stay connected', async () => {
+  const { store, call, first, send } = await start()
+  assert.equal((await call('POST', '/setup', { code: store.createCode('setup'), password: 'another one' })).status, 200)
+  assert.equal((await call('POST', '/parent', { password: PASSWORD }, first.token)).status, 403)
+  assert.equal((await call('POST', '/parent', { password: 'another one' }, first.token)).status, 200)
+  assert.equal((await call('GET', '/parents/devices', undefined, first.parent)).status, 403, 'the old parent session has ended')
+  assert.equal((await send(first.token)).status, 200)
+})
+
+test('a device connects with the password or a code, and can be removed', async () => {
+  const { call, first, send, pass } = await start()
+  const { code } = (await call('POST', '/parents/code', {}, first.parent)).body
+  const tablet = (await call('POST', '/connect', { code, name: 'Tablet' })).body.token
+  assert.equal((await call('POST', '/connect', { code, name: 'Again' })).status, 403)
+  const { code: late } = (await call('POST', '/parents/code', {}, first.parent)).body
+  const { devices } = (await call('GET', '/parents/devices', undefined, first.parent)).body
+  assert.deepEqual(devices.map((device: any) => [device.name, device.current]).sort(), [['Phone', true], ['Tablet', false]])
+  await call('DELETE', `/parents/devices/${devices.find((device: any) => !device.current).id}`, undefined, first.parent)
+  assert.deepEqual([(await send(tablet)).status, (await send(first.token)).status], [401, 200])
   pass(16 * 60_000)
-  assert.equal((await call('POST', '/login', { name: 'parent', code: late })).status, 403)
+  assert.equal((await call('POST', '/connect', { code: late })).status, 403)
+  await call('DELETE', '/device', undefined, first.token)
+  assert.equal((await send(first.token)).status, 401)
 })
 
-test('a mailed code cannot be guessed, and strangers cannot use up its tries', async () => {
-  const sent: string[] = []
-  const { call } = start({ openRegistration: true, sendCode: async (_, code) => void sent.push(code) })
-  const name = 'a@example.org'
-  const [mine, theirs] = [(await call('POST', '/code', { name })).body.request, (await call('POST', '/code', { name })).body.request]
-  const wrong = sent.includes('00000000') ? '00000001' : '00000000'
-  for (let i = 0; i < 5; i++) await call('POST', '/login', { name, code: wrong, request: theirs })
-  assert.equal((await call('POST', '/login', { name, code: sent[1], request: theirs })).status, 403, 'no tries left')
-  assert.equal((await call('POST', '/login', { name, code: sent[0], request: theirs })).status, 403, 'the code of another request')
-  assert.equal((await call('POST', '/login', { name, code: sent[0], request: mine })).status, 200)
-  for (let i = 0; i < 20; i++) await call('POST', '/code', { name })
-  assert.ok(sent.length <= 11)
+test('passwords cannot be guessed, and strangers cannot lock out a connected device', async () => {
+  const { call, first, pass } = await start()
+  for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/connect', { password: `wrong ${i}` })).status, 403)
+  assert.equal((await call('POST', '/connect', { password: PASSWORD })).status, 429)
+  assert.equal((await call('POST', '/parent', { password: PASSWORD }, first.token)).status, 200)
+  assert.equal((await call('POST', '/parent', { password: PASSWORD })).status, 401, 'only on a connected device')
+  pass(16 * 60_000)
+  assert.equal((await call('POST', '/connect', { password: PASSWORD })).status, 200)
 })
 
-test('mail goes only to known accounts, and the answer does not tell', async () => {
-  const sent: string[] = []
-  const { call, logIn } = start({ sendCode: async name => void sent.push(name) })
-  await logIn('a@example.org')
-  const replies = await Promise.all(['a@example.org', 'b@example.org', 'a@example.org, b@example.org'].map(name => call('POST', '/code', { name })))
-  assert.deepEqual(replies.map(reply => [reply.body.mail, typeof reply.body.request]), Array(3).fill([true, 'string']))
-  assert.deepEqual(sent, ['a@example.org'])
+test('a device alone cannot change a limit or delete a player', async () => {
+  const { connect, unlock, send, sync, first, call, pass } = await start()
+  const tablet = await connect()
+  await sync(tablet, 0, [profile(1)])
+  const parent = await unlock(first.token)
+  assert.equal((await send(first.token, 0, [limit(30)], [], parent)).status, 200)
+  for (const [records, deleted, token] of [[[limit(600)], [], undefined], [[], [child], undefined], [[limit(600)], [], parent], [[limit(600)], [], tablet]] as const)
+    assert.equal((await send(tablet, 0, [...records], [...deleted], token)).status, 403)
+  const seen = (await sync(tablet)).records
+  assert.deepEqual(seen.find((record: any) => record.kind === 'limit').data, { minutes: 30 })
+  assert.ok(seen.some((record: any) => record.kind === 'profile'))
+  await sync(first.token, 0, [{ ...limit(45), updated: '2020-01-01T00:00:00.000Z' }], [], parent)
+  assert.equal((await sync(tablet)).records.find((record: any) => record.kind === 'limit').data.minutes, 45, 'a slow clock does not matter')
+  pass(16 * 60_000)
+  assert.equal((await send(first.token, 0, [limit(600)], [], parent)).status, 403, 'a parent session is short')
+  for (const [method, path] of [['GET', '/parents/devices'], ['POST', '/parents/code'], ['POST', '/parents/password'], ['DELETE', '/parents/devices/x']] as const)
+    assert.equal((await call(method, path, method === 'POST' ? { password: 'new password' } : undefined, tablet)).status, 403)
 })
 
 test('records travel between two devices, and the latest update wins', async () => {
-  const { logIn, sync } = start()
-  const [tablet, phone] = [await logIn(), await logIn()]
+  const { first: { token: tablet }, connect, sync } = await start()
+  const phone = await connect()
   const first = await sync(tablet, 0, [profile(1), round(1)])
   assert.deepEqual(first.records, [], 'a device does not get its own records back')
   assert.deepEqual((await sync(phone)).records, [profile(1), round(1)])
@@ -69,8 +110,7 @@ test('records travel between two devices, and the latest update wins', async () 
 })
 
 test('a clock that is ahead does not win forever', async () => {
-  const { logIn, sync } = start()
-  const token = await logIn()
+  const { first: { token }, sync } = await start()
   const { records } = await sync(token, 0, [{ ...profile(0, 'future'), updated: '2030-01-01T00:00:00.000Z' }])
   assert.equal(records[0].updated, '2026-01-01T12:00:00.000Z')
   await sync(token, 1, [{ ...profile(0, 'later'), updated: '2026-01-01T12:00:00.001Z' }])
@@ -78,67 +118,51 @@ test('a clock that is ahead does not win forever', async () => {
 })
 
 test('a deleted profile stays deleted, with all its records', async () => {
-  const { logIn, sync } = start()
-  const token = await logIn()
+  const { first: { token, parent }, sync } = await start()
   const { seq } = await sync(token, 0, [profile(1), round(1), round(2)])
-  await sync(token, seq, [], [child])
+  await sync(token, seq, [], [child], parent)
   const late = await sync(token, seq, [profile(9), round(3)])
   assert.deepEqual([late.records, late.deleted], [[], [child]])
   assert.deepEqual((await sync(token)).records, [])
   assert.deepEqual((await sync(token, late.seq, [round(4)])).deleted, [child], 'a device that still writes to it is told again')
 })
 
-test('large accounts arrive in pages, and a full account changes nothing', async () => {
-  const { logIn, sync, call } = start({ quota: 160_000 })
-  const token = await logIn()
+test('many records arrive in pages', async () => {
+  const { first: { token }, sync } = await start()
   await sync(token, 0, Array.from({ length: 700 }, (_, i) => round(i)))
   const one = await sync(token)
   const two = await sync(token, one.seq)
   assert.deepEqual([one.records.length, one.more, two.records.length, two.more], [500, true, 200, false])
-  const big = { ...round(9999), data: { text: 'x'.repeat(100_000) } }
-  assert.equal((await call('POST', '/sync', { since: 0, records: [big], deleted: [] }, token)).status, 413)
-  assert.equal((await sync(token, two.seq)).records.length, 0)
 })
 
-test('accounts are separate, and wrong requests are refused', async () => {
-  const { logIn, sync, call } = start()
-  const [one, two] = [await logIn('one'), await logIn('two')]
-  await sync(one, 0, [profile(1)])
-  assert.deepEqual((await sync(two)).records, [])
-  await sync(two, 0, [], [child])
-  assert.equal((await sync(one)).records.length, 1)
-  for (const [method, path] of [['POST', '/sync'], ['DELETE', '/account']] as const)
-    assert.equal((await call(method, path, {}, 'wrong')).status, 401)
+test('wrong requests are refused', async () => {
+  const { first: { token }, call } = await start()
+  assert.equal((await call('POST', '/sync', {}, 'wrong')).status, 401)
   for (const body of [null, {}, { since: -1, records: [], deleted: [] }, { since: 0, records: [{ ...profile(1), id: '../x' }], deleted: [] }, { since: 0, records: [profile(1), profile(2)], deleted: [] },
     { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [{ ...profile(1), kind: '<b>' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] }])
-    assert.equal((await call('POST', '/sync', body, one)).status, 400)
+    assert.equal((await call('POST', '/sync', body, token)).status, 400)
 })
 
-test('logging out and deleting an account end its sessions', async () => {
-  const { logIn, sync, call, store, pass } = start()
-  const status = async (token: string) => (await call('POST', '/sync', { since: 0, records: [], deleted: [] }, token)).status
-  const [one, two] = [await logIn(), await logIn()]
-  await sync(one, 0, [profile(1)])
-  await call('POST', '/logout', {}, one)
-  assert.equal(await status(one), 401)
-  pass(300 * 86_400_000)
-  assert.equal(await status(two), 200, 'use keeps a session alive')
-  await call('DELETE', '/account', undefined, two)
-  assert.equal(await status(two), 401)
-  assert.equal(store.hasAccount('parent'), false)
+test('a device stays connected while it is used', async () => {
+  const { first: { token }, send, pass } = await start()
+  for (let i = 0; i < 3; i++) {
+    pass(300 * 86_400_000)
+    assert.equal((await send(token)).status, 200)
+  }
+  pass(366 * 86_400_000)
+  assert.equal((await send(token)).status, 401)
 })
 
 test('strangers cannot make the server read large requests', async () => {
-  const { call, logIn } = start()
+  const { call, first } = await start()
   const large = { name: 'x'.repeat(20_000), code: 'x', since: 0, records: [], deleted: [] }
-  assert.deepEqual([(await call('POST', '/code', large)).status, (await call('POST', '/login', large)).status], [400, 400])
+  assert.deepEqual([(await call('POST', '/setup', large)).status, (await call('POST', '/connect', large)).status], [400, 400])
   assert.equal((await call('POST', '/sync', large)).status, 401)
-  assert.equal((await call('POST', '/sync', large, await logIn())).status, 200)
+  assert.equal((await call('POST', '/sync', large, first.token)).status, 200)
 })
 
 test('the server keeps records of kinds it does not know', async () => {
-  const { logIn, sync } = start()
-  const token = await logIn()
+  const { first: { token }, sync } = await start()
   const records = [{ ...round(1), kind: 'badge' }, { ...round(2), kind: 'play', id: `${child}:time.abcdef01.2026-01-01` }, { ...round(3), kind: 'save', id: `${child}:smith_maze` }]
   await sync(token, 0, records)
   assert.deepEqual((await sync(token)).records, records)

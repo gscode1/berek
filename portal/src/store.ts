@@ -2,11 +2,9 @@
 import { localTime } from './records.ts'
 import type { DataRecord, PlayRecord } from './records.ts'
 
-/** What the sync server has not seen yet: a changed record, or a deleted profile. */
+/** A changed record that the family server has not seen yet. */
 export interface Unsent {
   id: string
-  /** The account a deleted profile has to be deleted from. */
-  deletedFrom?: string
 }
 
 const wait = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
@@ -66,32 +64,31 @@ export const addPlayTime = (profile: string, game: string, seconds: number) => t
   records.put({ id, profile, kind: 'play', updated: now(), data: { day, games } } satisfies PlayRecord)
   unsent.put({ id })
 })
-export const deleteProfile = (id: string) => transaction('readwrite', async (records, unsent) => {
-  await removeProfile(id, records, unsent)
-  // While signed out, a player is deleted from this device only.
-  const account = device.get('token') && device.get('account')
-  if (account) unsent.put({ id, deletedFrom: account })
-})
+/** The playing time and limit of a child, without reading all rounds. */
+export const timeRecords = (profile: string) => transaction<DataRecord[]>('readonly', records =>
+  wait(records.getAll(IDBKeyRange.bound(`${profile}:time.`, `${profile}:time.\uffff`))))
+export const deleteProfile = (id: string) => transaction('readwrite', (records, unsent) => removeProfile(id, records, unsent))
 export const deleteEverything = () => transaction('readwrite', (records, unsent) => {
   records.clear()
   unsent.clear()
 })
 
 export const allUnsent = () => transaction<Unsent[]>('readonly', (_, unsent) => wait(unsent.getAll()))
-/** After signing in, the account has to get everything, and also deletions it did not get before the last session ended. */
-export const markAllUnsent = (account: string) => transaction('readwrite', async (records, unsent) => {
-  for (const { id, deletedFrom } of await wait<Unsent[]>(unsent.getAll())) if (deletedFrom !== account) unsent.delete(id)
-  for (const id of await wait(records.getAllKeys())) unsent.put({ id })
+/** After connecting, the server has to get everything. Limits come only from there. */
+export const markAllUnsent = () => transaction('readwrite', async (records, unsent) => {
+  for (const { id, kind } of await wait<DataRecord[]>(records.getAll())) {
+    if (kind === 'limit') records.delete(id)
+    else unsent.put({ id })
+  }
 })
 
-/** Stores the answer of the sync server. Changes made here since the request was sent are kept. */
-export const applySync = (sent: { records: DataRecord[]; deleted: string[] }, received: { records: DataRecord[]; deleted: string[] }) =>
+/** Stores the answer of the server. Changes made here since the request was sent are kept. */
+export const applySync = (sent: DataRecord[], received: { records: DataRecord[]; deleted: string[] }) =>
   transaction('readwrite', async (records, unsent) => {
-    for (const { id, updated } of sent.records) {
+    for (const { id, updated } of sent) {
       const current = await wait<DataRecord | undefined>(records.get(id))
       if (current?.updated === updated) unsent.delete(id)
     }
-    for (const id of sent.deleted) unsent.delete(id)
     for (const profile of received.deleted) await removeProfile(profile, records, unsent)
     for (const record of received.records) {
       const changedHere = await wait(unsent.get(record.id))
@@ -100,7 +97,7 @@ export const applySync = (sent: { records: DataRecord[]; deleted: string[] }, re
     }
   })
 
-type Choice = 'profile' | 'language' | 'child-language' | 'install-hint' | 'account' | 'token' | 'seen' | 'id'
+type Choice = 'profile' | 'language' | 'child-language' | 'install-hint' | 'token' | 'seen' | 'id'
 /** Choices that belong to the device and are not part of a backup. */
 export const device = {
   get: (name: Choice) => localStorage.getItem(`berek-${name}`),

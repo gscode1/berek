@@ -20,7 +20,7 @@ async function refresh() {
 }
 
 const { catalogue } = await refresh()
-const config = viteConfig(catalogue.sync)
+const config = viteConfig()
 const server = await createServer({
   ...config,
   server: { port: Number(values.port) },

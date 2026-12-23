@@ -42,8 +42,16 @@ export interface Play {
   games: Record<string, number>
 }
 
+/** What a parent allows. Only a parent session can send it to the server. */
+export interface Limit {
+  /** Minutes a day, or null for no limit. */
+  minutes: number | null
+  /** More time on one day only. */
+  extra?: { day: string; minutes: number }
+}
+
 interface Base {
-  /** UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>". */
+  /** UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>", for a limit "<profile>:time.limit". */
   id: string
   /** For a profile record its own id. */
   profile: string
@@ -54,7 +62,8 @@ export type ProfileRecord = Base & { kind: 'profile'; data: Profile }
 export type RoundRecord = Base & { kind: 'round'; data: Round }
 export type SaveRecord = Base & { kind: 'save'; data: Save }
 export type PlayRecord = Base & { kind: 'play'; data: Play }
-export type DataRecord = ProfileRecord | RoundRecord | SaveRecord | PlayRecord
+export type LimitRecord = Base & { kind: 'limit'; data: Limit }
+export type DataRecord = ProfileRecord | RoundRecord | SaveRecord | PlayRecord | LimitRecord
 
 export const MAX_NICKNAME = 20
 
@@ -68,6 +77,7 @@ const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/
 const LOCAL = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/
 
 const isTime = (value: unknown, form: RegExp) => typeof value === 'string' && form.test(value) && !Number.isNaN(Date.parse(value))
+const isMinutes = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 10_000
 const isShort = (value: unknown, max: number) => typeof value === 'string' && value.length <= max
 
 function isRoundAnswer(value: unknown): value is RoundAnswer {
@@ -78,7 +88,7 @@ function isRoundAnswer(value: unknown): value is RoundAnswer {
   return answerProblem(value, { [skill as string]: [item as string] }) === null
 }
 
-/** Checks a record from a backup or the sync server, which may be damaged or made by someone else. */
+/** Checks a record from a backup or the family server, which may be damaged or made by someone else. */
 export function isRecord(value: unknown): value is DataRecord {
   if (!isObject(value) || !isObject(value.data)) return false
   const { id, profile, kind, updated, data } = value
@@ -87,6 +97,8 @@ export function isRecord(value: unknown): value is DataRecord {
   if (kind === 'profile') return id === profile && isShort(data.nickname, MAX_NICKNAME) && isShort(data.picture, 20) && (data.language === undefined || isLanguage(data.language))
   if (kind === 'play') return isTime(data.day, DATE) && new RegExp(`^${profile}:time\\.[0-9a-f]{8}\\.${data.day}$`).test(id) && isObject(data.games) &&
     Object.entries(data.games).every(([game, seconds]) => GAME.test(game) && typeof seconds === 'number' && seconds >= 0 && seconds <= 90_000)
+  if (kind === 'limit') return id === `${profile}:time.limit` && (data.minutes === null || isMinutes(data.minutes)) &&
+    (data.extra === undefined || (isObject(data.extra) && isTime(data.extra.day, DATE) && isMinutes(data.extra.minutes)))
   // A newer version of Berek made it. It is kept as it is, because it would not be sent again.
   if (kind !== 'round' && kind !== 'save') return typeof kind === 'string' && /^[a-z]{1,20}$/.test(kind) && JSON.stringify(data).length <= MAX_SAVE
   if (typeof data.game !== 'string' || !GAME.test(data.game) || !isShort(data.version, 40)) return false

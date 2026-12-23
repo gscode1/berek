@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { t } from './text.ts'
 
 export function Dialog({ onClose, children }: { onClose(): void; children: ComponentChildren }) {
@@ -9,11 +9,19 @@ export function Dialog({ onClose, children }: { onClose(): void; children: Compo
 }
 
 export function Confirm({ text, action = t.delete, onClose, onConfirm }: { text: string; action?: string; onClose(): void; onConfirm(): Promise<void> }) {
+  const [failed, setFailed] = useState(false)
   return (
     <Dialog onClose={onClose}>
       <div class="stack">
         <p>{text}</p>
-        <button class="danger" onClick={() => void onConfirm().then(onClose)}>{action}</button>
+        {failed && <p role="alert">{t.notDone}</p>}
+        <button class="danger" onClick={() => {
+          setFailed(false)
+          onConfirm().then(onClose, error => {
+            console.warn(error)
+            setFailed(true)
+          })
+        }}>{action}</button>
         <button onClick={onClose}>{t.cancel}</button>
       </div>
     </Dialog>

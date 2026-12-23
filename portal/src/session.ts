@@ -22,13 +22,14 @@ interface Options {
   addTime(seconds: number): Promise<unknown>
   load(): Promise<DataRecord[]>
   onConnect(): void
+  onRoundEnd(): void
   /** The device refused to store something, for example because it is full. */
   onFailure(): void
 }
 
 export type Session = ReturnType<typeof createSession>
 
-export function createSession({ info, profile, language, send, put, addTime, load, onConnect, onFailure }: Options) {
+export function createSession({ info, profile, language, send, put, addTime, load, onConnect, onRoundEnd, onFailure }: Options) {
   let round: RoundRecord | undefined
   let rounds = 0
   let paused = false
@@ -92,6 +93,7 @@ export function createSession({ info, profile, language, send, put, addTime, loa
     unwritten ||= completed
     storeRound()
     round = undefined
+    onRoundEnd()
   }
 
   /** Writes the newest waiting state. Older ones are skipped, because each replaces the one before. */
@@ -172,6 +174,7 @@ export function createSession({ info, profile, language, send, put, addTime, loa
       shownSince = performance.now()
       timer = setInterval(countShown, TICK * 1000)
     },
+    inRound: () => round !== undefined,
     receive(message: unknown) {
       if (isObject(message) && typeof message.type === 'string' && Object.hasOwn(handlers, message.type)) void handlers[message.type]!(message)
     },

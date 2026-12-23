@@ -16,13 +16,13 @@ const sdk = {
   },
 }
 
-export const viteConfig = (sync = ''): InlineConfig => ({
+export const viteConfig = (): InlineConfig => ({
   configFile: false,
   root: path.join(root, 'portal'),
   base: './',
   logLevel: 'warn',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  plugins: [sdk, { name: 'sync-address', transformIndexHtml: { order: 'pre', handler: html => html.replace(' __SYNC__', sync.startsWith('http') ? ` ${new URL(sync).origin}` : '') } }],
+  plugins: [sdk],
   build: {
     emptyOutDir: true,
     modulePreload: { polyfill: false },

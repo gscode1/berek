@@ -17,7 +17,7 @@ if (problems.length) {
   process.exit(1)
 }
 
-const config = viteConfig(catalogue.sync)
+const config = viteConfig()
 await build({ ...config, build: { ...config.build, outDir: out } })
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), manifest(catalogue.name))
 

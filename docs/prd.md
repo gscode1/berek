@@ -4,8 +4,8 @@ Berek is Polish for the playground game of tag. It is an open-source, self-hoste
 
 Status, 2026-12-23:
 
-- **Built:** versions 1.0, 1.1 and 2. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
-- **Partly built:** version 3, the family server. Step 9 of section 12 is done: any HTML game, playing time, and a language for each child. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
+- **Built:** versions 1.0 and 1.1. They pass the automated checks. Tests with families, with outside authors and on a real iPad are still open; section 12 lists them.
+- **Partly built:** version 3, the family server. Steps 9 and 10 of section 12 are done: any HTML game, playing time, a language for each child, the parent password, connected devices and daily limits. This replaces the accounts of version 2. The rest is marked **planned** and does not work yet. [contract.md](contract.md) defines the formats.
 
 ## 1. Summary
 
@@ -13,7 +13,7 @@ The goal: a parent runs Berek for the family and decides what is on it: games fr
 
 The strongest idea is the **family game workshop**: describe a game tonight, and your child plays it tonight. Catalogues give a family something to start with.
 
-**Planned: one server for one family.** Until now Berek was both a site without a server and a site with accounts. Daily limits on several devices, and adding games without a rebuild, both need a server, so the family server becomes the only setup for families. Someone who hosts for several families runs one copy for each. The build without a server stays for demos and development.
+**One server for one family.** Daily limits on several devices, and adding games without a rebuild, both need a server, so the family server is the only setup for families. Someone who hosts for several families runs one copy for each. The same files on a plain web host, without the server, are a demo: they work on one device, with a simple adult check and without limits.
 
 ### Principle: primitives, not features
 
@@ -43,9 +43,9 @@ There is no analytics, so success is judged by a test with 5-10 families and by 
 
 | Version 1.0: families | Version 1.1: contributors and self-hosters | Version 2 | Version 3, planned: family server | Later |
 |---|---|---|---|---|
-| Two polished games: maths and monkey race | `create-game` skill and documentation | Parent accounts, one-time login code | Parent password, connected devices | Live multiplayer |
-| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game (done), daily limits | Classes and teachers |
-| Several child profiles per device | Self-hosting with own games and skills | Account export and deletion | Adding games in the browser: own files and catalogues | Skills from other catalogues |
+| Two polished games: maths and monkey race | `create-game` skill and documentation | Accounts, replaced in version 3 | Parent password, connected devices (done) | Live multiplayer |
+| Game catalogue: subject, age, language | Outside contributions | Sync server: one container, optional | Playing time for every game (done), daily limits (done) | Classes and teachers |
+| Several child profiles per device | Self-hosting with own games and skills | | Adding games in the browser: own files and catalogues | Skills from other catalogues |
 | Saved games, item states and reviews | 1-2 more games made by us | | One-file games, a language for each child | |
 | Offline play and home-screen install | | | Ready-made container image | |
 | Parent area, backup export and import | | | | |
@@ -59,8 +59,8 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 ### Playing (1.0)
 
-- **R1.** A game starts without an account or any form.
-- **R2.** A device can have several child profiles, each a nickname and a picture. They never leave the device, except in a backup the parent exports or when a parent signs in to sync.
+- **R1.** On a connected device, a game starts without a password or any form.
+- **R2.** A device can have several child profiles, each a nickname and a picture. They are only on the family's devices and server, and in backups a parent exports.
 - **R3.** A game can save its state at any time and continue from it.
 - **R4.** The portal and any game marked "Save for offline" work without a connection. Updates apply the next time a game is opened, never during play.
 - **R5.** The portal owns pause and exit, so they look the same in every game.
@@ -71,7 +71,7 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 - **R7.** Common wrong answers and recent rounds. Playing time is R22 and R27.
 - **R8.** A round can be marked "not my child". It is then ignored but not deleted.
 - **R9.** Export, import and delete all data.
-- **R10.** The parent area has a simple adult check. It stops young children deleting data by accident; it is not a security feature.
+- **R10.** The parent area needs the parent password (R20). The demo without a server has a simple adult check instead, which is not a security feature.
 - **R11.** The portal explains that the browser may clear data, asks for persistent storage, and suggests backups and installing to the home screen. On iPhone and iPad the installed app may start with empty data, so the portal suggests installing before the first profile is created. If data already exists, it guides the parent through export, install and import.
 
 ### Contributing (commands in 1.0, skill in 1.1)
@@ -83,20 +83,20 @@ Out of scope: ads, payments, chat, public rankings, contact with strangers, plug
 
 - **R14.** One command builds the whole site as static files that run on any HTTPS web host, without special headers.
 - **R15.** The host lists content folders in one settings file. Each folder can hold `games/` and `skills/`: ours, their own, or both. The file and their folders live outside our code, so updating needs no fork.
-- **R16.** The only settings, in `site.json`, are site name, interface languages and content folders. Version 2 adds the address of the sync server; the server has its own settings.
+- **R16.** The only settings, in `site.json`, are site name, interface languages and content folders. The server has three settings of its own: database file, port and folder of the site.
 - **R17.** Private game and skill ids start with `local-`. We never use that prefix, so our updates cannot clash with them.
 - **R18.** We publish numbered releases with a list of changes.
 
 ### Family server (3)
 
-R22, R27, R32 and R33 are built. The others are **planned**.
+R19 to R27, R32 and R33 are built. R28 to R31 are **planned**.
 
 Where these differ from the requirements above, these replace them once they are built.
 
 **Setup and devices**
 
-- **R19.** One container and one data folder serve one family. The first visit asks for a setup code from the server's log and lets the parent choose a password. A forgotten password is reset from the command line.
-- **R20.** A device is connected once, with the password or a short code from the parent area. After that children play without logging in. A connected device can only play, read the library and sync. Everything a parent decides needs the password: games, limits, deleting players and connecting devices. A parent session is short. This replaces R1's play without any connection, and the adult check of R10.
+- **R19.** One container and one data folder serve one family. The first visit asks for a setup code from the server's log and lets the parent choose a password. For a forgotten password, a command prints a new setup code.
+- **R20.** A device is connected once, with the password or a short code from the parent area. After that children play without logging in. A connected device can only play, read the library and sync. Everything a parent decides needs the password: games, limits, deleting players and connecting devices. A parent session ends when the parent leaves the parent area, or after 15 minutes without use. It needs a connection to the server; playing does not.
 - **R21.** Berek needs HTTPS and says so clearly when it is missing, instead of failing in part.
 
 **Playing time**
@@ -104,8 +104,8 @@ Where these differ from the requirements above, these replace them once they are
 - **R22.** Berek itself measures playing time, for every game and for each child, while the game is visible and not paused.
 - **R23.** A parent can set minutes per day for each child. Berek adds up all connected devices, warns 5 minutes before the end, lets an open round finish for at most 3 minutes, gives the pause signal and closes the game with a friendly message.
 - **R24.** A parent can give extra time for today, on the child's device with the password or from another device.
-- **R25.** Once any child has a limit, switching to another player needs the password.
-- **R26.** We promise "limits time in Berek", never "limits screen time". The parent area links to instructions for Screen Time and Family Link. The known gaps are in section 11.
+- **R25.** Once any child has a limit, switching to another player or adding one needs the password.
+- **R26.** We promise "limits time in Berek", never "limits screen time". The parent area names Screen Time and Family Link for the rest. The known gaps are in section 11.
 - **R27.** Parents see, for every game: minutes today and this week, and when it was last played. Berek does not collect location, contacts, typed text or anything outside Berek, and does not compare siblings.
 
 **Games**
@@ -131,8 +131,8 @@ portal (static files)
 |                                              |
 | IndexedDB: profiles, rounds, saves           |
 +----------------------------------------------+
-        | version 2, optional
-   sync server (one container, SQLite)
+        |
+   family server (one container, SQLite)
 ```
 
 **Planned, version 3:**
@@ -152,7 +152,7 @@ catalogues (static files anywhere)      own HTML file
 - It never runs a game or serves one as HTML. The rules for downloads are in section 3 of the contract.
 - Devices keep today's cache and queue of unsent records, so offline play does not change.
 
-- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. `agent-skills/` holds the `create-game` skill, and `server/` the optional sync server.
+- **Repository:** `portal/`, `sdk/`, `kit/`, `games/`, `skills/` (what children practise), `tools/` (packer, validator, build), `test/` and `docs/`. `agent-skills/` holds the `create-game` skill, and `server/` the family server.
 - **Packer:** turns a game folder into one HTML page with its code and assets inside. The page is published inside a JSON file, never as `.html`, because opening it directly would run untrusted code as part of the portal.
 - **Catalogue:** the build writes `catalogue.json`, which lists each game's metadata, package path and version. The portal knows games only through this file. Two games or two skills with the same id fail the build.
 
@@ -166,9 +166,7 @@ TypeScript everywhere, so contributors need one language and the server can shar
 | SDK and game kit | TypeScript, no runtime dependencies |
 | Games | JavaScript or TypeScript, the author's choice, with no build to configure |
 | Packer and validator | TypeScript on Node, Playwright for browser checks |
-| Sync server, version 2 | TypeScript on Node, Hono, SQLite |
-
-The Node version and SQLite library are chosen when version 2 starts.
+| Family server | TypeScript on Node 24 or newer, Hono, the SQLite of Node |
 
 ### Layers
 
@@ -372,7 +370,7 @@ Both limits are configuration. Speech and the game loop stay in the monkey game 
 
 ## 7. Data
 
-Everything is stored as records of one shape. Backups, and sync in version 2, use the same shape.
+Everything is stored as records of one shape. Backups and sync use the same shape.
 
 ```ts
 interface Backup {
@@ -381,9 +379,9 @@ interface Backup {
 }
 
 interface DataRecord {
-  id: string;        // UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>"
+  id: string;        // UUID; for a save "<profile>:<game>", for playing time "<profile>:time.<device>.<day>", for a limit "<profile>:time.limit"
   profile: string;   // UUID; for a profile record: its own id
-  kind: string;      // "profile", "round", "save" or "play"; an unknown kind is kept as it is
+  kind: string;      // "profile", "round", "save", "play" or "limit"; an unknown kind is kept as it is
   updated: string;   // UTC time
   data: unknown;
 }
@@ -396,19 +394,15 @@ interface DataRecord {
 | Answer, inside a round | time, skill, item, correct, choices, given, task, counts |
 | Save | game, game version, state |
 | Play | day, seconds for each game. One record for each child, device and day, written only by that device |
+| Limit | minutes per day or none, extra minutes and their day. Only a parent session can write it |
 
 - The game version is a hash of the packed file, so an SDK update does not change it and results from a faulty version can be excluded.
 - Playing time is the sum of all play records of a child. Because each device writes only its own record, devices cannot overwrite each other's time. For days before Berek measured it, the length of the rounds is used.
+- The time left today is calculated from the limit and all play records, so it also works without a connection. A backup never brings a limit back, and joining two players keeps the limit of the one who stays.
 - Devices and the server keep records of an unknown kind, so that a newer version can add one.
 - Game ids may contain one `_`, see the contract.
 - **Import:** records are matched by id and the latest update wins. If two saves differ, the parent chooses which to keep. A backup in a newer format is refused with a clear message.
 - **Delete:** really removes the records, so a backup can restore them. Deleting a profile also deletes its rounds and saves.
-
-**Planned for version 3:**
-
-| Kind | Data | Written by |
-|---|---|---|
-| Limit | minutes per day, extra minutes and their day | Only a parent session |
 
 ### Item state
 
@@ -479,38 +473,32 @@ Recommended, mostly learned from the prototype:
 
 ## 10. Privacy
 
-- Without an account, children's data stays on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy. **Planned:** the only exception is that the family's server, never a child's device, reads the catalogues it follows when a parent opens them. The request contains nothing about the family.
-- Before accounts open to the public, we need a checked privacy policy and a GDPR check; `privacy.md` is a draft. Whoever runs a public copy is responsible for its users' data. **Planned:** with one server for each family there are no public accounts, so the draft policy is no longer needed.
+- Children's data is on the family's devices and its own server, or in the demo only on the device. There are no third-party scripts, fonts or analytics, and the software never contacts our servers from a self-hosted copy. **Planned:** the only exception is that the family's server, never a child's device, reads the catalogues it follows when a parent opens them. The request contains nothing about the family.
+- There are no public accounts. The files of the site, including the games, can be read by anyone who can open the address; players, results and saved games cannot.
 
 ## 11. Keeping later versions possible
 
-**Accounts and sync.** The SDK does not change. The server is optional, and the public site runs the same code as every self-hosted copy. It is one container with one SQLite file and has three building blocks:
+**The family server.** The SDK does not know about it. It is one container with one SQLite file for one family, and has three building blocks:
 
 | Block | What it does |
 |---|---|
-| Identity | Account, one-time login code, device session |
+| Identity | One password, connected devices, short parent sessions |
 | Records | Stores and syncs the records from section 7 |
-| Deletion | Removes an account and all its data at once |
+| Decisions | Limits and deleted players, which only a parent session can send |
 
-- The server checks ownership, size and update time, but never interprets `data`. Statistics and reviews are calculated in the browser, so a new game needs no server change.
-- The latest update wins. The server limits update times that lie in the future, so a device with a wrong clock cannot win forever.
-- One request, `POST /sync`, sends the device's changes and returns what it has not seen yet, in pages. The server numbers every change of an account, and the device remembers the last number.
-- Only profiles are deleted, with their rounds and saves. A deletion always wins over an update, and later records of a deleted profile are discarded.
-- Because of that, on a site with sync a backup gets new ids for players the device does not have. Restoring it twice gives the same child twice, and a parent can join them.
-- A player deleted while signed out is deleted only from that device. Signing in brings it back. A deletion made while signed in reaches the account even if the session ends before it was sent.
-- One child may already have a profile on two devices. A parent can join them: rounds are combined and one save per game is chosen. A round that another device had not sent yet is lost.
-- Sync runs on the catalogue page: when it opens or becomes visible, when the connection returns, and after a parent changes something. The player page never talks to the server, because a game would inherit that permission.
-- There is no export on the server: a signed-in device holds everything, so its normal backup is the export.
-- A mailed code has 8 digits, works for 15 minutes and only for the request that asked for it, with 5 tries. A session ends after a year without use.
-- Email is optional. Without a mail server, the person running the site creates login codes from the command line. New accounts by email are off unless the host allows them.
-- Playing without an account always remains possible.
-
-**Family server (planned).** What changes in the code above:
-
-- **Kept:** records, the queue on each device, `POST /sync`, item states, backups, the sandbox.
-- **Removed:** codes by email, open registration, delivering the API from another address, limits for each account and deleting an account. The database holds one family.
-- **Removed later,** once existing devices are connected: joining players and choosing between two saves.
-- **Moving an existing copy:** export a backup on every device, join double players, update the server, then connect the devices. No record changes its shape.
+- The server delivers the site and adds `"server": true` to `catalogue.json`. That is how the portal knows it has a family server; there is no setting for it.
+- The server checks tokens, form, size and update time, but never interprets `data`. Statistics, reviews and the time left are calculated in the browser, so a new game needs no server change.
+- The latest update wins. The server limits update times that lie in the future, so a device with a wrong clock cannot win forever. Decisions get the server's time.
+- One request, `POST /sync`, sends the device's changes and returns what it has not seen yet, in pages. The server numbers every change, and the device remembers the last number.
+- A decision is sent at once and fails visibly without a connection, so a parent never believes in a limit that is not there.
+- Only profiles are deleted, with everything that belongs to them. A deletion always wins over an update, and later records of a deleted profile are discarded.
+- Because of that, a backup gets new ids for players the device does not have. Restoring it twice gives the same child twice, and a parent can join them.
+- One child may have two profiles. A parent can join them: rounds and playing time are combined and one save per game is chosen. A round that another device had not sent yet is lost.
+- Sync runs on the catalogue page: when it opens or becomes visible, when the connection returns, and after a parent changes something. The player page does not sync, so a limit changed during a game counts from the next one.
+- There is no export on the server: a connected device holds everything, so its normal backup is the export.
+- **Password:** at least 8 characters, stored with scrypt. After 10 wrong tries in 15 minutes there is a pause, counted for each device and once for all strangers together, so strangers cannot lock out a connected device.
+- **Codes:** 10 letters and digits, so they cannot be guessed. A connect code works once for 15 minutes, a setup code once for a day.
+- A device stays connected until it is removed or has not been used for a year. The password changes nothing about connected devices.
 
 Known gaps of the daily limit, which the parent area states openly:
 
@@ -537,7 +525,7 @@ Everything else waits for the first multiplayer game. It will use `needs` from t
 | 4, needs a parent's test | Parent area and backup | A parent finds the three most difficult items within a minute, and a backup restores a deleted profile |
 | 5, needs families | Family test, then public launch of 1.0 | 5-10 families have used it for at least 8 weeks, at least one of them on a real Android device, memory after 7 and 30 days is measured, and the main problems are fixed |
 | 6, needs an outside author | Version 1.1: `create-game` skill, documentation, own content folders, 1-2 more games | A person outside the project adds a game, and hosts a copy with a private game and skill, without help |
-| 7, needs a real test | Version 2: accounts and sync server | A child starts on a computer and continues on a phone, on the public site and on a self-hosted copy. Two existing profiles of one child can be joined |
+| 7, replaced by step 10 | Version 2: accounts and sync server | A child starts on a computer and continues on a phone. Two existing profiles of one child can be joined |
 
 The repository is public from the start. Outside games are invited with version 1.1.
 
@@ -549,7 +537,7 @@ Each step is useful by itself, so we can stop after any of them.
 |---|---|---|
 | 8, done | Contract and this PRD agreed | The draft is reviewed and the open questions in section 14 are answered |
 | 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
-| 10 | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
+| 10, done | Parent password, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
 | 11 | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
 | 12 | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
 
@@ -607,7 +595,7 @@ Adding up to 20, for ages 5-7. The child picks one of four close numbers, and tw
 | Self-hosting creates support work | One container, one data folder, few settings |
 | Few outside contributions | Launch with our own games; make the skill and documentation part of the product |
 | A malicious or wrong game is merged, or comes from another catalogue | Isolation, automated checks and human merge; a clear notice for unchecked games |
-| The browser clears a child's progress | Home-screen install, persistent storage, backups, then accounts |
+| The browser clears a child's progress | Home-screen install, persistent storage, backups, the family server |
 
 ## 14. Decisions needed
 
