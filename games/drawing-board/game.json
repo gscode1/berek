@@ -1,0 +1,24 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Drawing board",
+    "pl": "Tablica do rysowania"
+  },
+  "description": {
+    "en": "Draw with a finger, and let a mirror turn lines into patterns.",
+    "pl": "Rysuj palcem, a lustro zamieni kreski we wzory."
+  },
+  "languages": [],
+  "ages": [
+    2,
+    99
+  ],
+  "skills": [],
+  "subject": "art",
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
