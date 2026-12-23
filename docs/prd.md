@@ -537,9 +537,19 @@ Each step is useful by itself, so we can stop after any of them.
 | 9, done | One-file games, playing time for every game, the player adds policy and SDK, `languages` and a language for each child | A plain HTML file plays and its time is counted. A hostile packed game cannot read or change another game's save. All three existing games still pass |
 | 10, done | Parent PIN, connected devices, daily limits | A limit holds across two devices, "15 more minutes" works, and a connected device cannot change a limit through the server |
 | 11, needs the workshop test | Adding games in the browser: first an own file, then catalogues | A parent adds an own game and one from a second catalogue without a command line, and the workshop test in section 1 passes |
-| 12, started: 12 games and a tested image are ready, publishing the image and the webxdc experiment are open | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
+| 12, started: 12 games and a tested image are ready, the webxdc experiment is done, publishing the image and the test with a parent are open | Ready-made image, about 12 games in the official catalogue | A technical parent outside the project has it running within an hour, using only the documentation |
 
 **Experiment within step 12:** [webxdc](https://webxdc.org) is an open format for small offline web apps, with about 80 games in its public list. We try three of them. If most need no changes by hand, Berek accepts the format; if not, we drop it. Each game still needs a suitable licence and a check for children.
+
+**Result on 2026-12-23:** one automatic conversion (supply `webxdc.js` and `localStorage`, put all files into one page) was tried on three games, compared with their originals:
+
+| Game | In Berek | For children |
+|---|---|---|
+| Musa's Quest | Runs like the original | English text only, no saved game |
+| Dog Spinner | Runs like the original | Its handle is off the screen on a phone, 3.9 MB |
+| Crashdown | Does not run: it needs `eval`, which the sandbox forbids | - |
+
+So the format works technically, but none of the three is ready for the official catalogue. Whether Berek builds an importer is open.
 
 ### Milestone 0 results
 
