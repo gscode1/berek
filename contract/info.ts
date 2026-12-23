@@ -49,7 +49,7 @@ export function checkInfo(data: Record<string, unknown>, { skills, files, comple
     report('game.json: "ages" must be [from, to]; 99 means no upper age')
   if (data.skills !== undefined && !isList(data.skills)) report('game.json: "skills" must be a list')
   else for (const skill of data.skills as string[] ?? []) if (!Object.hasOwn(skills, skill)) report(`game.json: there is no skill "${skill}"`)
-  if (data.subject !== undefined && !/^[a-z0-9-]+$/.test(String(data.subject))) report('game.json: "subject" must be one word, such as "math"')
+  if (data.subject !== undefined && !(typeof data.subject === 'string' && /^[a-z0-9-]+$/.test(data.subject))) report('game.json: "subject" must be one word, such as "math"')
   // Berek shows a label it does not know as written, because a newer version may have added it.
   if (has('labels') && !(isList(data.labels) && (!files || data.labels.every(label => LABELS.includes(label)))))
     report(`game.json: "labels" may list only ${LABELS.join(', ')}, or be empty if none apply`)
@@ -70,7 +70,7 @@ export function checkInfo(data: Record<string, unknown>, { skills, files, comple
     for (const file of matches) covered.add(file)
     if (credit.source === 'own') continue
     if (typeof credit.author !== 'string' || !credit.author) report(`game.json: credit "${credit.path}" needs an author`)
-    if (!MEDIA_LICENSES.includes(String(credit.license)))
+    if (typeof credit.license !== 'string' || !MEDIA_LICENSES.includes(credit.license))
       report(`game.json: credit "${credit.path}" needs a licence from this list: ${MEDIA_LICENSES.join(', ')}`)
   }
   if (complete && files) for (const file of files)

@@ -51,7 +51,8 @@ test('an own game gets a free id, and a new version keeps it', () => {
   assert.deepEqual(after.title, before.title)
   assert.equal(library.file(before.file), null)
   assert.match(String(Buffer.from(library.file(after.file)!)), /two/)
-  for (const wrong of [{}, { packed: { format: 2, html: 'x' }, info }, { packed: { format: 1, html: ' ' }, info }, { packed: packed('x'), info: {} }, { packed: packed('x'), info: { ...info, skills: ['math.none'] } }, { id: 'maze', packed: packed('x') }])
+  for (const wrong of [{}, { packed: { format: 2, html: 'x' }, info }, { packed: { format: 1, html: ' ' }, info }, { packed: packed('x'), info: {} }, { packed: packed('x'), info: { ...info, skills: ['math.none'] } },
+    { packed: packed('x'), info: { ...info, subject: [['math']] } }, { packed: packed('x'), info: { ...info, credits: [{ path: 'a', source: 'b', author: 'c', license: [['MIT']] }] } }, { id: 'maze', packed: packed('x') }])
     assert.throws(() => library.addOwn(wrong), Problem)
 })
 

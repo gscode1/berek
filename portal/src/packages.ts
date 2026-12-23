@@ -83,8 +83,10 @@ export async function prepareTrial(packed: PackedGame, info: Partial<CatalogueGa
   const loaded = { game, packed, version: 'trial', skills: Object.fromEntries(game.skills.map(skill => [skill, skills[skill]])) }
   await (await data()).put('trial', new Response(JSON.stringify(loaded)))
 }
+/** Works once and only inside the parent area, because a trial has no limit and leaves no record. */
 export async function loadTrial(): Promise<LoadedGame> {
-  const trial = await (await data()).match('trial')
+  const trial = window.top === window ? undefined : await (await data()).match('trial')
+  await forgetTrial()
   if (!trial) throw new Error('there is no game to try')
   return trial.json()
 }
