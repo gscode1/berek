@@ -5,7 +5,7 @@ or to `site.json`; the entry then says which.
 
 ## Unreleased
 
-- First version: portal, SDK, game kit, packer, validator, three games, own content folders.
+- First version: portal, SDK, game kit, packer, validator, 12 games, own content folders.
 - A private game can be a single HTML file, and needs only a title. New fields: `languages`, `labels`, `subject`, `needs`.
 - Berek measures playing time for every game.
 - Each child can have an own language.

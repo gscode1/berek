@@ -1,0 +1,28 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Air mail",
+    "pl": "Poczta lotnicza"
+  },
+  "description": {
+    "en": "Fly letters to the capitals of Europe and collect their stamps.",
+    "pl": "Rozwoź listy do stolic Europy i zbieraj ich znaczki."
+  },
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "ages": [
+    8,
+    99
+  ],
+  "skills": [
+    "geography.capitals-of-europe"
+  ],
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
