@@ -504,7 +504,7 @@ Known gaps of the daily limit, which the parent area states openly:
 
 - It ends games in Berek. It cannot stop another app, website or browser.
 - Two devices used at the same moment, or without a connection, can each use up what was left when the game was opened.
-- A child who changes the clock of an offline device can win time. Berek does not try to prevent it.
+- The device measures the time and applies the limit. A child who changes its clock offline, or its data with developer tools, can win time and report too little to the server. Berek does not try to prevent it. The limit itself can only be changed by a parent session.
 
 **Live multiplayer.** Three rules in version 1 keep it open:
 

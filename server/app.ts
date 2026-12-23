@@ -25,7 +25,8 @@ const nameOf = (value: unknown) => textOf(value).trim().slice(0, 60) || '?'
 
 function isRecord(value: unknown): value is StoredRecord {
   return isObject(value) && typeof value.id === 'string' && ID.test(value.id) && typeof value.profile === 'string' && UUID.test(value.profile) &&
-    typeof value.kind === 'string' && KIND.test(value.kind) &&
+    (UUID.test(value.id) || value.id.startsWith(`${value.profile}:`)) &&
+    typeof value.kind === 'string' && KIND.test(value.kind) && (value.kind !== 'profile' || value.id === value.profile) &&
     typeof value.updated === 'string' && UTC.test(value.updated) && !Number.isNaN(Date.parse(value.updated)) && isObject(value.data)
 }
 

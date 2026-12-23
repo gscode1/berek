@@ -98,6 +98,20 @@ test('a device alone cannot change a limit or delete a player', async () => {
     assert.equal((await call(method, path, method === 'POST' ? { password: 'new password' } : undefined, tablet)).status, 403)
 })
 
+test('a record cannot replace a limit or a player under another kind', async () => {
+  const { connect, unlock, sync, first } = await start()
+  const tablet = await connect()
+  const other = '22222222-2222-3333-4444-555555555555'
+  await sync(first.token, 0, [profile(1), profile(1, 'B', other), limit(30)], [], await unlock(first.token))
+  const late = new Date(Date.UTC(2026, 0, 1, 11)).toISOString()
+  const before = (await sync(tablet)).records
+  for (const kind of ['play', 'save', 'unknown'])
+    assert.deepEqual((await sync(tablet, 0, [{ ...limit(600), kind, updated: late }])).records.length, before.length, 'the device gets the real one back')
+  await sync(tablet, 0, [{ ...round(1, other), id: child, updated: late }])
+  const content = (records: any[]) => records.map(({ id, profile, kind, data }) => ({ id, profile, kind, data })).sort((a, b) => (a.id < b.id ? -1 : 1))
+  assert.deepEqual(content((await sync(await connect())).records), content(before))
+})
+
 test('records travel between two devices, and the latest update wins', async () => {
   const { first: { token: tablet }, connect, sync } = await start()
   const phone = await connect()
@@ -139,7 +153,9 @@ test('wrong requests are refused', async () => {
   const { first: { token }, call } = await start()
   assert.equal((await call('POST', '/sync', {}, 'wrong')).status, 401)
   for (const body of [null, {}, { since: -1, records: [], deleted: [] }, { since: 0, records: [{ ...profile(1), id: '../x' }], deleted: [] }, { since: 0, records: [profile(1), profile(2)], deleted: [] },
-    { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [{ ...profile(1), kind: '<b>' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] }])
+    { since: 0, records: [{ ...profile(1), updated: 'now' }], deleted: [] }, { since: 0, records: [{ ...profile(1), kind: '<b>' }], deleted: [] }, { since: 0, records: [], deleted: ['all'] },
+    { since: 0, records: [{ ...round(1), id: '22222222-2222-3333-4444-555555555555:time.limit' }], deleted: [] },
+    { since: 0, records: [{ ...profile(1), profile: '22222222-2222-3333-4444-555555555555' }], deleted: [] }])
     assert.equal((await call('POST', '/sync', body, token)).status, 400)
 })
 

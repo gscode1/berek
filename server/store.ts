@@ -55,7 +55,7 @@ export function openStore(file: string, { clock = Date.now } = {}) {
   `)
   const sql = {
     nextSeq: db.prepare('UPDATE family SET seq = seq + 1 RETURNING seq'),
-    record: db.prepare('SELECT updated FROM records WHERE id = ?'),
+    record: db.prepare('SELECT kind, updated FROM records WHERE id = ?'),
     putRecord: db.prepare('INSERT OR REPLACE INTO records (id, profile, kind, updated, data, seq) VALUES (?, ?, ?, ?, ?, ?)'),
     recordsAfter: db.prepare('SELECT id, profile, kind, updated, data, seq FROM records WHERE seq > ? ORDER BY seq'),
     touch: db.prepare('UPDATE records SET seq = ? WHERE id = ?'),
@@ -158,6 +158,11 @@ export function openStore(file: string, { clock = Date.now } = {}) {
         const early = Date.parse(record.updated) <= Date.parse(now)
         const updated = early ? record.updated : now
         const current = sql.record.get(record.id)
+        // A record never changes its kind. Otherwise a device could replace a limit without a parent.
+        if (current && current.kind !== record.kind) {
+          sql.touch.run(next(), record.id)
+          continue
+        }
         const newer = current ? Date.parse(current.updated as string) - Date.parse(updated) : -1
         if (newer >= 0) {
           // The same time means the same record, as after connecting again. Otherwise the device has an
