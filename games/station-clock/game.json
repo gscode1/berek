@@ -1,0 +1,28 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Station clock",
+    "pl": "Zegar na stacji"
+  },
+  "description": {
+    "en": "Read the clock, and add a carriage to the train for every right time.",
+    "pl": "Odczytaj zegar i za każdą dobrą godzinę doczep wagon do pociągu."
+  },
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "ages": [
+    6,
+    9
+  ],
+  "skills": [
+    "math.clock"
+  ],
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}

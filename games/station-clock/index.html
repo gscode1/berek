@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station clock</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true"></div>
+
+<section id="start">
+  <h1></h1>
+  <button class="big" id="go"></button>
+</section>
+
+<section id="play" hidden>
+  <h2 id="question"></h2>
+  <div id="options"></div>
+  <button class="big" id="next" hidden></button>
+</section>
+
+<section id="end" hidden>
+  <h1></h1>
+  <p id="result"></p>
+  <button class="big" id="again"></button>
+</section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
