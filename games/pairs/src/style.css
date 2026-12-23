@@ -1,0 +1,28 @@
+* { box-sizing: border-box; min-width: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { overflow: hidden; user-select: none; -webkit-user-select: none; font: 700 20px/1.25 system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; border-radius: 18px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+svg { display: block; }
+body { background: #2f6f73; color: #16393c; }
+main { height: 100%; padding: 72px 14px 14px; display: grid; place-content: center; place-items: center; gap: 18px; }
+#start { grid-auto-flow: row; }
+#start button { width: min(300px, 80vw); min-height: 92px; padding: 14px; background: #ffd873; box-shadow: 0 6px 0 #c79a2c; display: flex; align-items: center; justify-content: center; gap: 14px; }
+#start .deck { display: grid; gap: 4px; }
+#start .deck i { width: 15px; height: 18px; border-radius: 4px; background: #2f6f73; }
+#start .best { min-width: 64px; font-size: 18px; }
+#table { grid-template-columns: repeat(var(--columns), var(--size)); gap: var(--gap); }
+.card { width: var(--size); height: var(--size); padding: 0; background: none; perspective: 600px; }
+.card span { display: grid; width: 100%; height: 100%; transition: transform 0.25s; transform-style: preserve-3d; }
+.card span > * { grid-area: 1 / 1; width: 100%; height: 100%; border-radius: 16%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card .back { background: #ffd873 radial-gradient(circle, #f2b83a 22%, transparent 24%) 0 0 / 33.4% 33.4%; box-shadow: inset 0 0 0 4px #fff3cf; }
+.card .front { background: #fffaf0; transform: rotateY(180deg); padding: 10%; }
+.card.open span { transform: rotateY(180deg); }
+.card.found .front { box-shadow: inset 0 0 0 5px #57b894; }
+#prize { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 480px; }
+#prize svg { width: 64px; background: #fffaf0; border-radius: 14px; padding: 6px; animation: hop 0.5s backwards; }
+#again { width: 110px; height: 92px; display: grid; place-items: center; background: #ffd873; box-shadow: 0 6px 0 #c79a2c; }
+@keyframes hop { from { transform: translateY(40px) scale(0.4); opacity: 0; } }
+@media (max-height: 480px) { main { padding-top: 14px; } #start { grid-auto-flow: column; } #start button { width: 26vw; } #table { padding-right: 72px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

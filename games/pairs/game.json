@@ -1,0 +1,24 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Pairs",
+    "pl": "Pary"
+  },
+  "description": {
+    "en": "Turn over two cards and find all the matching pictures.",
+    "pl": "Odkrywaj po dwie karty i znajdź wszystkie pary obrazków."
+  },
+  "languages": [],
+  "ages": [
+    3,
+    99
+  ],
+  "skills": [],
+  "subject": "memory",
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
