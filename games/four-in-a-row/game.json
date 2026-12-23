@@ -1,0 +1,24 @@
+{
+  "sdk": 1,
+  "title": {
+    "en": "Four in a row",
+    "pl": "Cztery w rzędzie"
+  },
+  "description": {
+    "en": "Drop your stones and be the first with four in a row, against the computer or a friend.",
+    "pl": "Wrzucaj kamienie i ułóż cztery w rzędzie: przeciw komputerowi albo z kimś."
+  },
+  "languages": [],
+  "ages": [
+    6,
+    99
+  ],
+  "skills": [],
+  "subject": "logic",
+  "labels": [],
+  "authors": [
+    "Berek"
+  ],
+  "license": "MIT",
+  "credits": []
+}
