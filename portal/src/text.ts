@@ -195,7 +195,7 @@ const en = {
   sameAsDevice: 'As on this device',
   languageHint: 'This player has an own language, which goes first.',
   licenses: 'Authors and licences',
-  subjects: { math: 'Maths', english: 'English' } as Text,
+  subjects: { math: 'Maths', english: 'English', geography: 'Geography', logic: 'Logic', memory: 'Memory', art: 'Art' } as Text,
 }
 
 export type Texts = typeof en
@@ -388,7 +388,7 @@ const pl: Texts = {
   sameAsDevice: 'Taki jak na urządzeniu',
   languageHint: 'Ten gracz ma własny język, który ma pierwszeństwo.',
   licenses: 'Autorzy i licencje',
-  subjects: { math: 'Matematyka', english: 'Angielski' },
+  subjects: { math: 'Matematyka', english: 'Angielski', geography: 'Geografia', logic: 'Logika', memory: 'Pamięć', art: 'Plastyka' },
 }
 
 const texts: Record<string, Texts> = { en, pl }
